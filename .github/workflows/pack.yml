@@ -1,43 +1,31 @@
-name: Pack Extension
+name: Build & Pack OpenDeck
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ] 
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Source Tree
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js environment
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-      - name: Install ZIP
-        uses: montudor/action-zip@v1
-        
-      - name: Setup NPM packages
-        run: npm install
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
 
-      - name: Pack extension
-        run: npm run build
-
-      - name: Unzip extension
-        run: unzip -qq ./build/OldTweetDeckChrome.zip -d build/OldTweetDeckChrome; unzip -qq ./build/OldTweetDeckFirefox.zip -d build/OldTweetDeckFirefox
-        working-directory: ${{ github.workspace }}
-        
-      - name: Upload for Firefox
+      - name: Upload Chrome & Firefox packages
         uses: actions/upload-artifact@v4
         with:
-          name: OldTweetDeckFirefox
-          path: ${{ github.workspace }}/build/OldTweetDeckFirefox
-      - name: Upload for Chromium
-        uses: actions/upload-artifact@v4
-        with:
-          name: OldTweetDeckChrome
-          path: ${{ github.workspace }}/build/OldTweetDeckChrome
+          name: opendeck-builds
+          path: |
+            release/OpenDeck-Chrome.zip
+            release/OpenDeck-Firefox.zip

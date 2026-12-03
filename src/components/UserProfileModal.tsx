@@ -1,0 +1,127 @@
+import React from 'react';
+import { BadgeCheck, Columns3, ExternalLink, MapPin, X } from 'lucide-react';
+import { useDeckStore } from '../store/useDeckStore';
+import { formatCount } from '../utils/format';
+import { getStrings } from '../i18n/strings';
+
+export const UserProfileModal: React.FC = () => {
+  const user = useDeckStore((s) => s.activeProfileUser);
+  const openProfile = useDeckStore((s) => s.openProfile);
+  const addColumn = useDeckStore((s) => s.addColumn);
+  const pushToast = useDeckStore((s) => s.pushToast);
+  const settings = useDeckStore((s) => s.settings);
+  const t = getStrings(settings.language);
+
+  if (!user) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4"
+      onClick={() => openProfile(null)}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden"
+        style={{ backgroundColor: 'var(--od-bg-column)', borderColor: 'var(--od-border-strong)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Banner */}
+        <div className="relative h-28 bg-gradient-to-r from-sky-600/50 to-indigo-600/50">
+          {user.bannerUrl && <img src={user.bannerUrl} alt="Banner" className="w-full h-full object-cover" />}
+          <button
+            type="button"
+            onClick={() => openProfile(null)}
+            className="absolute top-3 right-3 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Profile Body */}
+        <div className="px-5 pb-5">
+          <div className="flex items-end justify-between -mt-9 mb-3">
+            <img
+              src={user.avatarUrl}
+              alt={user.name}
+              className="w-18 h-18 rounded-full object-cover border-4"
+              style={{ borderColor: 'var(--od-bg-column)' }}
+            />
+            <div className="flex items-center gap-2 pt-10">
+              <a
+                href={`https://x.com/${user.screenName}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1 hover:bg-white/5"
+                style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                X
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  addColumn({
+                    type: 'user',
+                    title: `@${user.screenName}`,
+                    userId: user.id,
+                    username: user.screenName,
+                  });
+                  pushToast(`Coluna @${user.screenName} adicionada`, 'success');
+                  openProfile(null);
+                }}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                style={{ backgroundColor: 'var(--od-accent)' }}
+              >
+                <Columns3 className="w-3.5 h-3.5" />
+                {t.openAsColumn}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <h3 className="text-base font-bold" style={{ color: 'var(--od-text)' }}>
+              {user.name}
+            </h3>
+            {user.verified && <BadgeCheck className="w-4 h-4" style={{ color: 'var(--od-accent)' }} />}
+          </div>
+          <div className="text-xs" style={{ color: 'var(--od-text-muted)' }}>
+            @{user.screenName}
+          </div>
+
+          {user.bio && (
+            <p className="text-xs mt-3 whitespace-pre-wrap leading-relaxed" style={{ color: 'var(--od-text-secondary)' }}>
+              {user.bio}
+            </p>
+          )}
+
+          {user.location && (
+            <div className="flex items-center gap-1 text-xs mt-2.5" style={{ color: 'var(--od-text-muted)' }}>
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{user.location}</span>
+            </div>
+          )}
+
+          <div className="flex gap-4 mt-4 pt-3 border-t text-xs" style={{ borderColor: 'var(--od-border)' }}>
+            <div>
+              <span className="font-bold" style={{ color: 'var(--od-text)' }}>
+                {formatCount(user.followingCount) || '0'}
+              </span>{' '}
+              <span style={{ color: 'var(--od-text-muted)' }}>Seguindo</span>
+            </div>
+            <div>
+              <span className="font-bold" style={{ color: 'var(--od-text)' }}>
+                {formatCount(user.followersCount) || '0'}
+              </span>{' '}
+              <span style={{ color: 'var(--od-text-muted)' }}>Seguidores</span>
+            </div>
+            <div>
+              <span className="font-bold" style={{ color: 'var(--od-text)' }}>
+                {formatCount(user.tweetsCount) || '0'}
+              </span>{' '}
+              <span style={{ color: 'var(--od-text-muted)' }}>Posts</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

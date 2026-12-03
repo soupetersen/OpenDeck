@@ -1,5 +1,7 @@
-_metadata/
-node_modules/
-files/output/
-build/
+node_modules
+dist
+dist-firefox
+release
+*.zip
 .DS_Store
+Thumbs.db

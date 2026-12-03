@@ -1,0 +1,706 @@
+import type {
+  ApiErrorDetail,
+  NotificationItem,
+  ThreadResult,
+  TimelinePage,
+  TrendItem,
+  Tweet,
+  TwitterList,
+  User,
+} from '../types/twitter';
+import type { SearchProduct } from '../types/deck';
+import { challengeSolver } from './challenge';
+import { queryRegistry, TIMELINE_FEATURES, type GraphQLOperation } from './queryRegistry';
+import {
+  extractThreadFromInstructions,
+  extractTimelineFromInstructions,
+  parseTweet,
+  parseUser,
+  parseV2Notifications,
+} from './parsers';
+import { mockClient } from './mockClient';
+
+const PUBLIC_BEARER =
+  'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
+
+export class XApiError extends Error {
+  detail: ApiErrorDetail;
+  constructor(detail: ApiErrorDetail) {
+    super(detail.message);
+    this.name = 'XApiError';
+    this.detail = detail;
+  }
+}
+
+export function isRunningOnX(): boolean {
+  if (typeof location === 'undefined') return false;
+  return location.hostname === 'x.com' || location.hostname === 'twitter.com';
+}
+
+function getCsrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)ct0=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+function getBaseOrigin(): string {
+  return `https://${location.hostname}`;
+}
+
+export function syncExtensionCookies(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const requestId = `sync-${Date.now()}-${Math.random()}`;
+    const timeout = setTimeout(() => {
+      window.removeEventListener('message', handler);
+      resolve(false);
+    }, 3000);
+    const handler = (ev: MessageEvent) => {
+      if (ev.data?.channel === 'opendeck-bridge' && ev.data?.type === 'syncCookiesResult' && ev.data?.requestId === requestId) {
+        clearTimeout(timeout);
+        window.removeEventListener('message', handler);
+        resolve(Boolean(ev.data.resp?.ok));
+      }
+    };
+    window.addEventListener('message', handler);
+    window.postMessage({ channel: 'opendeck-bridge', type: 'syncCookies', requestId }, '*');
+  });
+}
+
+// Track per-endpoint 429 exponential backoff
+interface RateLimitState {
+  until: number;
+  strikes: number;
+}
+
+class XApiClient {
+  private rateLimits = new Map<string, RateLimitState>();
+  private inFlight = new Map<string, Promise<unknown>>();
+  private listeners = new Set<() => void>();
+  private globalRateLimitedUntil = 0;
+
+  isMockMode(): boolean {
+    return !isRunningOnX();
+  }
+
+  subscribeTelemetry(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private emitTelemetry() {
+    for (const cb of this.listeners) cb();
+  }
+
+  getGlobalRateLimitRemainingMs(): number {
+    return Math.max(0, this.globalRateLimitedUntil - Date.now());
+  }
+
+  private checkRateLimit(bucket: string) {
+    const state = this.rateLimits.get(bucket);
+    if (state && Date.now() < state.until) {
+      const waitMs = state.until - Date.now();
+      throw new XApiError({
+        code: 'rate_limited',
+        message: `Rate limit active for ${bucket}. Retrying in ${Math.ceil(waitMs / 1000)}s.`,
+        status: 429,
+        endpoint: bucket,
+        retryAfterMs: waitMs,
+      });
+    }
+  }
+
+  private recordRateLimit(bucket: string, retryAfterHeader: string | null) {
+    const prev = this.rateLimits.get(bucket);
+    const strikes = Math.min((prev?.strikes ?? 0) + 1, 5);
+    const headerSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+    const backoffMs = !Number.isNaN(headerSec) && headerSec > 0 ? headerSec * 1000 : 30_000 * Math.pow(2, strikes - 1);
+    const until = Date.now() + Math.min(backoffMs, 5 * 60_000);
+    this.rateLimits.set(bucket, { until, strikes });
+    this.globalRateLimitedUntil = Math.max(this.globalRateLimitedUntil, until);
+    this.emitTelemetry();
+  }
+
+  private clearRateLimit(bucket: string) {
+    if (this.rateLimits.has(bucket)) {
+      this.rateLimits.delete(bucket);
+      this.emitTelemetry();
+    }
+  }
+
+  private async buildHeaders(pathname: string, method: string, isJson = true): Promise<Record<string, string>> {
+    const csrf = getCsrfToken();
+    if (!csrf) {
+      throw new XApiError({
+        code: 'csrf_missing',
+        message: 'Cookie de sessão (ct0) não encontrado. Faça login em x.com e tente novamente.',
+        endpoint: pathname,
+      });
+    }
+
+    const headers: Record<string, string> = {
+      Authorization: PUBLIC_BEARER,
+      'x-csrf-token': csrf,
+      'x-twitter-active-user': 'yes',
+      'x-twitter-auth-type': 'OAuth2Session',
+      'x-twitter-client-language': navigator.language.split('-')[0] || 'en',
+    };
+
+    if (isJson) {
+      headers['content-type'] = 'application/json';
+    }
+
+    const deviceId = await challengeSolver.getDeviceId();
+    if (deviceId) headers['x-client-uuid'] = deviceId;
+
+    const txId = await challengeSolver.solve(pathname, method);
+    if (txId) {
+      headers['x-client-transaction-id'] = txId;
+    }
+
+    return headers;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private async requestJson(url: string, method: 'GET' | 'POST', bucket: string, body?: unknown): Promise<any> {
+    this.checkRateLimit(bucket);
+
+    const parsed = new URL(url);
+    const headers = await this.buildHeaders(parsed.pathname, method, true);
+
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers,
+        credentials: 'include',
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch (err) {
+      throw new XApiError({
+        code: 'network_error',
+        message: `Erro de rede ao acessar ${parsed.pathname}: ${String(err)}`,
+        endpoint: parsed.pathname,
+      });
+    }
+
+    if (res.status === 429) {
+      this.recordRateLimit(bucket, res.headers.get('retry-after'));
+      throw new XApiError({
+        code: 'rate_limited',
+        message: `Limite de requisições atingido (HTTP 429) em ${bucket}.`,
+        status: 429,
+        endpoint: parsed.pathname,
+        retryAfterMs: (this.rateLimits.get(bucket)?.until ?? Date.now() + 30_000) - Date.now(),
+      });
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      const text = await res.text().catch(() => '');
+      throw new XApiError({
+        code: 'no_session',
+        message: `Sessão expirada ou acesso negado (HTTP ${res.status}). Verifique se você está logado em x.com.`,
+        status: res.status,
+        endpoint: parsed.pathname,
+        raw: text.slice(0, 300),
+      });
+    }
+
+    if (res.status === 404) {
+      throw new XApiError({
+        code: 'query_outdated',
+        message: `Endpoint GraphQL rotacionado (HTTP 404) em ${bucket}.`,
+        status: 404,
+        endpoint: parsed.pathname,
+      });
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new XApiError({
+        code: 'api_error',
+        message: `Erro da API do X (HTTP ${res.status}) em ${parsed.pathname}`,
+        status: res.status,
+        endpoint: parsed.pathname,
+        raw: text.slice(0, 300),
+      });
+    }
+
+    this.clearRateLimit(bucket);
+    return res.json();
+  }
+
+  private async graphqlGet(
+    operation: GraphQLOperation,
+    variables: Record<string, unknown>,
+    features: Record<string, boolean> = TIMELINE_FEATURES,
+    fieldToggles?: Record<string, boolean>
+  ) {
+    const run = async () => {
+      const qid = queryRegistry.get(operation);
+      const params = new URLSearchParams({
+        variables: JSON.stringify(variables),
+        features: JSON.stringify(features),
+      });
+      if (fieldToggles) params.set('fieldToggles', JSON.stringify(fieldToggles));
+      const url = `${getBaseOrigin()}/i/api/graphql/${qid}/${operation}?${params.toString()}`;
+      return this.requestJson(url, 'GET', operation);
+    };
+
+    try {
+      return await run();
+    } catch (err) {
+      // Self-heal rotated query IDs automatically once!
+      if (err instanceof XApiError && err.detail.code === 'query_outdated') {
+        const updated = await queryRegistry.discoverFromLiveBundle(true);
+        if (updated > 0) {
+          return await run();
+        }
+      }
+      throw err;
+    }
+  }
+
+  private async graphqlPost(
+    operation: GraphQLOperation,
+    variables: Record<string, unknown>,
+    features?: Record<string, boolean>
+  ) {
+    const run = async () => {
+      const qid = queryRegistry.get(operation);
+      const url = `${getBaseOrigin()}/i/api/graphql/${qid}/${operation}`;
+      const payload: Record<string, unknown> = { variables, queryId: qid };
+      if (features) payload.features = features;
+      return this.requestJson(url, 'POST', operation, payload);
+    };
+
+    try {
+      return await run();
+    } catch (err) {
+      if (err instanceof XApiError && err.detail.code === 'query_outdated') {
+        const updated = await queryRegistry.discoverFromLiveBundle(true);
+        if (updated > 0) {
+          return await run();
+        }
+      }
+      throw err;
+    }
+  }
+
+  private dedupe<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const existing = this.inFlight.get(key) as Promise<T> | undefined;
+    if (existing) return existing;
+    const promise = fn().finally(() => this.inFlight.delete(key));
+    this.inFlight.set(key, promise);
+    return promise;
+  }
+
+  // ==================== AUTH ====================
+
+  async verifyCredentials(): Promise<User> {
+    if (this.isMockMode()) return mockClient.verifyCredentials();
+
+    // Start query ID discovery in background so hashes stay fresh
+    void queryRegistry.discoverFromLiveBundle(false);
+
+    // Initialize local sandboxed solver first (non-blocking fallback if needed)
+    try {
+      await challengeSolver.init();
+    } catch (err) {
+      console.warn('[OpenDeck] Challenge solver warning during boot:', err);
+    }
+
+    const url = `${getBaseOrigin()}/i/api/1.1/account/verify_credentials.json?include_entities=false&skip_status=true`;
+    const data = await this.requestJson(url, 'GET', 'verify_credentials');
+    return parseUser({ rest_id: data.id_str, legacy: data }, data.id_str);
+  }
+
+  // ==================== TIMELINES ====================
+
+  async fetchHomeFollowing(cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchHomeFollowing();
+    return this.dedupe(`home-following:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        count: 40,
+        includePromotedContent: false,
+        latestControlAvailable: true,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('HomeLatestTimeline', vars);
+      return extractTimelineFromInstructions(data?.data?.home?.home_timeline_urt?.instructions);
+    });
+  }
+
+  async fetchHomeForYou(cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchHomeForYou();
+    return this.dedupe(`home-foryou:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        count: 40,
+        includePromotedContent: false,
+        latestControlAvailable: true,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('HomeTimeline', vars);
+      return extractTimelineFromInstructions(data?.data?.home?.home_timeline_urt?.instructions);
+    });
+  }
+
+  async fetchTopicTimeline(topicId: string, cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchTopicTimeline(topicId);
+    return this.dedupe(`topic:${topicId}:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        count: 40,
+        includePromotedContent: false,
+        latestControlAvailable: true,
+        tag: topicId,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('HomeTimeline', vars);
+      return extractTimelineFromInstructions(data?.data?.home?.home_timeline_urt?.instructions);
+    });
+  }
+
+  async fetchNotifications(cursor?: string): Promise<TimelinePage<NotificationItem>> {
+    if (this.isMockMode()) return mockClient.fetchNotifications();
+    return this.dedupe(`notifications:${cursor ?? 'top'}`, async () => {
+      const qs =
+        'include_profile_interstitial_type=1&include_blocking=1&include_blocked_by=1&include_followed_by=1&include_want_retweets=1&include_mute_edge=1&include_can_dm=1&include_ext_is_blue_verified=1&include_ext_verified_type=1&skip_status=1&cards_platform=Web-12&include_cards=1&include_ext_alt_text=true&include_quote_count=true&include_reply_count=1&tweet_mode=extended&include_ext_views=true&include_entities=true&include_user_entities=true&simple_quoted_tweet=true&count=30&requestContext=launch' +
+        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+      const url = `${getBaseOrigin()}/i/api/2/notifications/all.json?${qs}`;
+      const data = await this.requestJson(url, 'GET', 'notifications');
+      return parseV2Notifications(data);
+    });
+  }
+
+  async fetchMentions(cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchMentions();
+    return this.dedupe(`mentions:${cursor ?? 'top'}`, async () => {
+      const qs =
+        'include_profile_interstitial_type=1&include_blocking=1&include_blocked_by=1&include_ext_is_blue_verified=1&skip_status=1&cards_platform=Web-12&include_cards=1&include_ext_alt_text=true&include_quote_count=true&include_reply_count=1&tweet_mode=extended&include_ext_views=true&include_entities=true&include_user_entities=true&simple_quoted_tweet=true&count=30' +
+        (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+      const url = `${getBaseOrigin()}/i/api/2/notifications/mentions.json?${qs}`;
+      const data = await this.requestJson(url, 'GET', 'mentions');
+      const parsed = parseV2Notifications(data);
+      return {
+        items: parsed.items.map((n) => n.tweet).filter((t): t is Tweet => Boolean(t)),
+        topCursor: parsed.topCursor,
+        bottomCursor: parsed.bottomCursor,
+      };
+    });
+  }
+
+  async fetchSearch(query: string, product: SearchProduct = 'Latest', cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchSearch(query, product);
+    return this.dedupe(`search:${query}:${product}:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        rawQuery: query,
+        count: 30,
+        querySource: 'typed_query',
+        product,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('SearchTimeline', vars);
+      return extractTimelineFromInstructions(data?.data?.search_by_raw_query?.search_timeline?.timeline?.instructions);
+    });
+  }
+
+  async fetchUserLists(userId: string): Promise<TwitterList[]> {
+    if (this.isMockMode()) return mockClient.fetchUserLists();
+    try {
+      const url = `${getBaseOrigin()}/i/api/1.1/lists/list.json?user_id=${encodeURIComponent(userId)}`;
+      const data = (await this.requestJson(url, 'GET', 'lists')) as Array<Record<string, unknown>>;
+      if (!Array.isArray(data)) return [];
+      return data.map((l) => ({
+        id: String(l.id_str ?? l.id),
+        name: String(l.name ?? 'List'),
+        description: l.description ? String(l.description) : undefined,
+        memberCount: l.member_count != null ? Number(l.member_count) : undefined,
+        subscriberCount: l.subscriber_count != null ? Number(l.subscriber_count) : undefined,
+        isPrivate: l.mode === 'private',
+        ownerScreenName: (l.user as Record<string, unknown> | undefined)?.screen_name as string | undefined,
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async fetchListTimeline(listId: string, cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchListTimeline();
+    return this.dedupe(`list:${listId}:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        listId,
+        count: 40,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('ListLatestTweetsTimeline', vars);
+      return extractTimelineFromInstructions(data?.data?.list?.tweets_timeline?.timeline?.instructions);
+    });
+  }
+
+  async fetchUserByScreenName(screenName: string): Promise<User> {
+    if (this.isMockMode()) return mockClient.fetchUserByScreenName(screenName);
+    const clean = screenName.replace(/^@/, '').trim();
+    const data = await this.graphqlGet('UserByScreenName', {
+      screen_name: clean,
+      withSafetyModeUserFields: true,
+    });
+    const res = data?.data?.user?.result;
+    if (!res) {
+      throw new XApiError({
+        code: 'api_error',
+        message: `Usuário @${clean} não encontrado.`,
+        endpoint: 'UserByScreenName',
+      });
+    }
+    return parseUser(res);
+  }
+
+  async fetchUserTimeline(userId: string, cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchUserTimeline(userId);
+    return this.dedupe(`user:${userId}:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        userId,
+        count: 30,
+        includePromotedContent: false,
+        withCommunity: true,
+        withVoice: true,
+        withV2Timeline: true,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('UserTweetsAndReplies', vars);
+      return extractTimelineFromInstructions(data?.data?.user?.result?.timeline_v2?.timeline?.instructions ?? data?.data?.user?.result?.timeline?.timeline?.instructions);
+    });
+  }
+
+  async fetchBookmarks(cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchBookmarks();
+    return this.dedupe(`bookmarks:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        count: 30,
+        includePromotedContent: false,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('Bookmarks', vars);
+      return extractTimelineFromInstructions(data?.data?.bookmark_timeline_v2?.timeline?.instructions);
+    });
+  }
+
+  async fetchTrends(): Promise<TrendItem[]> {
+    if (this.isMockMode()) return mockClient.fetchTrends();
+    try {
+      const url = `${getBaseOrigin()}/i/api/2/guide.json?include_page_configuration=true&initial_tab_id=trending`;
+      const data = await this.requestJson(url, 'GET', 'trends');
+      const instructions = data?.timeline?.instructions ?? [];
+      const trends: TrendItem[] = [];
+      for (const inst of instructions) {
+        const entries = inst?.addEntries?.entries ?? [];
+        for (const entry of entries) {
+          const items = entry?.content?.timelineModule?.items ?? [];
+          for (const item of items) {
+            const trend = item?.item?.content?.trend;
+            if (trend?.name) {
+              trends.push({
+                name: String(trend.name),
+                query: String(trend.url?.url ?? trend.name),
+                category: trend.trendMetadata?.domainContext ? String(trend.trendMetadata.domainContext) : undefined,
+                tweetVolume: trend.trendMetadata?.metaDescription
+                  ? parseInt(String(trend.trendMetadata.metaDescription).replace(/\D/g, ''), 10) || undefined
+                  : undefined,
+              });
+            }
+          }
+        }
+      }
+      return trends;
+    } catch {
+      return [];
+    }
+  }
+
+  async fetchThread(tweetId: string): Promise<ThreadResult> {
+    if (this.isMockMode()) return mockClient.fetchThread(tweetId);
+    const data = await this.graphqlGet(
+      'TweetDetail',
+      {
+        focalTweetId: tweetId,
+        with_rux_injections: false,
+        rankingMode: 'Relevance',
+        includePromotedContent: false,
+        withCommunity: true,
+        withQuickPromoteEligibilityTweetFields: true,
+        withBirdwatchNotes: true,
+        withVoice: true,
+      },
+      TIMELINE_FEATURES,
+      { withArticleRichContentState: true, withArticlePlainText: false }
+    );
+    return extractThreadFromInstructions(data?.data?.threaded_conversation_with_injections_v2?.instructions, tweetId);
+  }
+
+  // ==================== ACTIONS ====================
+
+  async createTweet(params: {
+    text: string;
+    replyToId?: string;
+    quoteUrl?: string;
+    mediaIds?: string[];
+  }): Promise<Tweet | null> {
+    if (this.isMockMode()) return mockClient.createTweet(params);
+    const variables: Record<string, unknown> = {
+      tweet_text: params.text,
+      media: {
+        media_entities: (params.mediaIds ?? []).map((id) => ({ media_id: id, tagged_users: [] })),
+        possibly_sensitive: false,
+      },
+      semantic_annotation_ids: [],
+      dark_request: false,
+    };
+    if (params.replyToId) {
+      variables.reply = {
+        in_reply_to_tweet_id: params.replyToId,
+        exclude_reply_user_ids: [],
+      };
+    }
+    if (params.quoteUrl) {
+      variables.attachment_url = params.quoteUrl;
+    }
+
+    const data = await this.graphqlPost('CreateTweet', variables, TIMELINE_FEATURES);
+    const result = data?.data?.create_tweet?.tweet_results?.result;
+    return parseTweet(result);
+  }
+
+  async uploadMedia(file: File, altText?: string): Promise<string> {
+    if (this.isMockMode()) return mockClient.uploadMedia(file, altText);
+
+    const uploadUrl = `https://upload.${location.hostname}/i/media/upload.json`;
+    const isVideo = file.type.startsWith('video/');
+    const isGif = file.type === 'image/gif';
+    const mediaCategory = isVideo ? 'tweet_video' : isGif ? 'tweet_gif' : 'tweet_image';
+
+    const baseHeaders = await this.buildHeaders('/i/media/upload.json', 'POST', false);
+
+    // 1. INIT
+    const initParams = new URLSearchParams({
+      command: 'INIT',
+      total_bytes: String(file.size),
+      media_type: file.type || 'image/jpeg',
+      media_category: mediaCategory,
+    });
+    const initRes = await fetch(`${uploadUrl}?${initParams.toString()}`, {
+      method: 'POST',
+      headers: baseHeaders,
+      credentials: 'include',
+    });
+    if (!initRes.ok) throw new Error(`Media INIT failed (${initRes.status})`);
+    const initData = (await initRes.json()) as { media_id_string: string };
+    const mediaId = initData.media_id_string;
+
+    // 2. APPEND (chunked 4MB slices)
+    const chunkSize = 4 * 1024 * 1024;
+    let segmentIndex = 0;
+    for (let offset = 0; offset < file.size; offset += chunkSize) {
+      const slice = file.slice(offset, offset + chunkSize);
+      const form = new FormData();
+      form.append('media', slice);
+      const appendParams = new URLSearchParams({
+        command: 'APPEND',
+        media_id: mediaId,
+        segment_index: String(segmentIndex++),
+      });
+      const appendRes = await fetch(`${uploadUrl}?${appendParams.toString()}`, {
+        method: 'POST',
+        headers: baseHeaders,
+        credentials: 'include',
+        body: form,
+      });
+      if (!appendRes.ok) throw new Error(`Media APPEND failed (${appendRes.status})`);
+    }
+
+    // 3. FINALIZE
+    const finParams = new URLSearchParams({ command: 'FINALIZE', media_id: mediaId });
+    const finRes = await fetch(`${uploadUrl}?${finParams.toString()}`, {
+      method: 'POST',
+      headers: baseHeaders,
+      credentials: 'include',
+    });
+    if (!finRes.ok) throw new Error(`Media FINALIZE failed (${finRes.status})`);
+    const finData = (await finRes.json()) as { processing_info?: { check_after_secs?: number; state?: string } };
+
+    // 4. Poll processing status for videos/GIFs
+    if (finData.processing_info) {
+      let waitSec = finData.processing_info.check_after_secs ?? 2;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, waitSec * 1000));
+        const stRes = await fetch(`${uploadUrl}?command=STATUS&media_id=${mediaId}`, {
+          method: 'GET',
+          headers: baseHeaders,
+          credentials: 'include',
+        });
+        const stData = (await stRes.json()) as { processing_info?: { state?: string; check_after_secs?: number; error?: { message?: string } } };
+        const state = stData.processing_info?.state;
+        if (!state || state === 'succeeded') break;
+        if (state === 'failed') throw new Error(stData.processing_info?.error?.message || 'Media processing failed');
+        waitSec = stData.processing_info?.check_after_secs ?? 2;
+      }
+    }
+
+    // 5. Optional alt text metadata
+    if (altText && altText.trim()) {
+      const metaUrl = `${getBaseOrigin()}/i/api/1.1/media/metadata/create.json`;
+      await this.requestJson(metaUrl, 'POST', 'media_metadata', {
+        media_id: mediaId,
+        alt_text: { text: altText.trim().slice(0, 1000) },
+      }).catch(() => {});
+    }
+
+    return mediaId;
+  }
+
+  async likeTweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.likeTweet(tweetId);
+    await this.graphqlPost('FavoriteTweet', { tweet_id: tweetId });
+  }
+
+  async unlikeTweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.unlikeTweet(tweetId);
+    await this.graphqlPost('UnfavoriteTweet', { tweet_id: tweetId });
+  }
+
+  async retweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.retweet(tweetId);
+    await this.graphqlPost('CreateRetweet', { tweet_id: tweetId, dark_request: false });
+  }
+
+  async unretweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.unretweet(tweetId);
+    await this.graphqlPost('DeleteRetweet', { source_tweet_id: tweetId, dark_request: false });
+  }
+
+  async bookmarkTweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.bookmarkTweet(tweetId);
+    await this.graphqlPost('CreateBookmark', { tweet_id: tweetId });
+  }
+
+  async unbookmarkTweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.unbookmarkTweet(tweetId);
+    await this.graphqlPost('DeleteBookmark', { tweet_id: tweetId });
+  }
+
+  async deleteTweet(tweetId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.deleteTweet(tweetId);
+    await this.graphqlPost('DeleteTweet', { tweet_id: tweetId, dark_request: false });
+  }
+
+  async translateTweet(tweetId: string): Promise<{ text: string; sourceLang: string }> {
+    if (this.isMockMode()) return mockClient.translateTweet(tweetId);
+    const url = `${getBaseOrigin()}/i/api/1.1/strato/column/None/tweetId=${encodeURIComponent(
+      tweetId
+    )},destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet`;
+    const data = await this.requestJson(url, 'GET', 'translate');
+    return {
+      text: String(data?.translation ?? ''),
+      sourceLang: String(data?.sourceLanguage ?? 'auto'),
+    };
+  }
+}
+
+export const xClient = new XApiClient();

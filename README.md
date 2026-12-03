@@ -1,90 +1,69 @@
-﻿# OldTweetDeck
+# OpenDeck
 
-Returns old TweetDeck!  
+**OpenDeck** é um fork completamente modernizado do [OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck) que substitui o bundle legado minificado de 2022 por uma interface web moderna em **React 19 + TypeScript + Vite + Tailwind CSS v4**, rodando 100% localmente dentro da extensão em `https://x.com/i/tweetdeck`.
 
-> [!NOTE]
-> Since Twitter made likes private, the Likes tab aren't loading anymore.  
-> This can not be fixed since the API to retrieve the likes is gone. Same thing with Activity column.
+## Principais Melhorias em Relação ao OldTweetDeck
 
-> If you're interested in getting 2015-2018 Twitter back, you can also check out [OldTwitter](https://github.com/dimdenGD/OldTwitter) extension.
+- **UI 100% Moderna & Fluida**:
+  - **Arrastar e soltar colunas** (`@dnd-kit`) pelo cabeçalho para reordenar livremente.
+  - **Redimensionamento individual de largura** arrastando a borda direita de cada coluna (ou usando presets `S / M / L / XL`).
+  - **Timelines virtualizadas** (`@tanstack/react-virtual`) para suportar centenas de posts em múltiplas colunas sem travar.
+  - **3 Temas integrados**: Escuro (Dim), AMOLED (Preto puro) e Claro, com densidade e tamanho de fonte configuráveis.
+  - **Proteção contra conflitos de CSS e RTL**: isola os estilos da interface e força `dir="ltr"`, resolvendo os bugs #581, #582 e #554.
+- **Mais Tipos de Colunas & Power User**:
+  - **Seguindo (Following)**, **Para Você (For You)**, **Tópicos algorítmicos**, **Notificações**, **Menções**, **Busca** (Latest / Top / Media / People), **Listas**, **Perfis**, **Itens Salvos (Bookmarks)** e **Explorar / Trends**.
+  - **Filtros por coluna**: ocultar reposts, ocultar respostas, somente com mídia, somente verificados, curtidas mínimas e palavras silenciadas.
+  - **Banner "N novos posts"**: evita puxar a rolagem enquanto você está lendo uma coluna.
+  - **Player de vídeo moderno (HTML5 + HLS.js)**: resolve a quebra de reprodução de vídeos (#563) e inclui Lightbox de imagens com zoom.
+  - **Composer completo**: criação de threads encadeadas, upload de imagens/vídeos com texto alternativo (ALT), reply, quote tweet, emojis e rascunhos locais.
+  - **Atalhos de teclado**: `N` (novo post), `A` (adicionar coluna), `R` (atualizar tudo), `,` (configurações), `?` (atalhos), `Esc` (fechar).
+- **Zero Dependências Externas & Mais Estabilidade**:
+  - Remove downloads remotos do GitHub (~7 MB por abertura), remove `oldtd.org` e remove `tweetdeck.dimden.dev`.
+  - **Solver local em sandbox MV3** (`public/solver.html`) suportando tanto o client Webpack quanto o novo client Vite do X (corrigindo a issue #537).
+  - **Autodescoberta de GraphQL Query IDs** com cache local e recuperação automática em 404.
+  - **Backoff exponencial em 429** e desaceleração automática (4x) em abas em segundo plano.
+  - **Diagnóstico claro de conexão**: substitui o erro genérico `TD.core.defer.XMLHttpRequestError()` por detalhes acionáveis e botão de sincronização de cookies.
+  - **Migração fácil**: importa diretamente o `OTDState.json` do OldTweetDeck antigo!
 
-![Screenshot](https://lune.dimden.dev/9713d947d56.png)
+---
 
-### Other languages
+## Instalação (Desenvolvimento / Carregar Extensão)
 
-[한국어 README](docs/README_KO.md)  
-[日本語 README](docs/README_JA.md)
+### Pré-requisitos
+- Node.js 20+
 
-## Installation
+### 1. Instalar dependências e compilar
+```bash
+npm install
+npm run build
+```
 
-Note: Do not delete the extension files (unzipped archive for Chromium, zip file for Firefox) after installation.
+Isso gera:
+- `dist/` — extensão pronta para **Chrome, Edge, Brave, Opera, Arc** (Manifest V3)
+- `dist-firefox/` — extensão pronta para **Firefox 128+**
 
-### Chromium (Chrome, Edge, Opera, Brave, Etc.)
+### 2. Carregar no Chrome / Edge / Brave
+1. Acesse `chrome://extensions`
+2. Ative o **Modo do desenvolvedor**
+3. Clique em **Carregar sem compactação (Load unpacked)** e selecione a pasta `dist/`
+4. Abra [https://x.com/i/tweetdeck](https://x.com/i/tweetdeck) (já logado em `x.com`)
 
-1. Go to [Release page](https://github.com/dimdenGD/OldTweetDeck/releases) and download `OldTweetDeckChrome.zip`
-2. Unzip the archive
-3. Go to extentions page (`chrome://extensions`)
-4. Enable developer mode (there should be switch somewhere on that page)
-5. Press "Load unpacked" button
-6. Select folder with unzipped archive
-7. Go to https://x.com/i/tweetdeck and enjoy old TweetDeck
+### 3. Modo Preview Local (Desenvolvimento de UI)
+Para testar e iterar na interface rapidamente fora do `x.com` com dados simulados:
+```bash
+npm run dev
+```
+Abra `http://localhost:5173`.
 
-### Firefox
+### 4. Empacotar ZIPs de Release & Rodar Testes
+```bash
+npm test
+npm run pack
+```
 
-#### Nightly / Developer Edition
+---
 
-1. Go to [Release page](https://github.com/dimdenGD/OldTweetDeck/releases) and download `OldTweetDeckFirefox.zip`
-2. Go to Firefox Configuration Editor (`about:config`)
-3. Change the preference `xpinstall.signatures.required` to false
-4. Go to addons page(`about:addons`)
-5. Press "Install Add-on From File..." button
-6. Select zip file you downloaded
-7. Go to https://x.com/i/tweetdeck and enjoy old TweetDeck
+## Créditos & Licença
 
-#### Stable
-
-**It's not recommended to use this extension on Stable version.**
-
-1. Go to `about:debugging#/runtime/this-firefox`
-2. Press "Load Temporary Add-on" and select zip file you downloaded
-3. **Installing this way on Firefox will remove it after closing browser.**
-
-### Safari
-
-NOT SUPPORTED
-
-## Updating
-
-If TweetDeck's files were updated, you should receive updated files automatically without having to reinstall after refreshing tab (unless you set `localStorage.OTDalwaysUseLocalFiles = '1'`).  
-If extension files were updated, you have to reinstall extension to get new update.
-
-## Better TweetDeck
-
-I've made a fork of BetterTD that works with this extension, you can find it [here](https://github.com/dimdenGD/BetterTweetDeck/releases).  
-Install it the same way as this extension.
-
-## FAQ
-
-#### Extension stopped working.
-
-Before opening an issue, try to reinstall extension.
-
-#### There is a warning: Manifest version 2 is deprecated, and support will be removed in 2023.
-
-Update to latest OldTweetDeck version.
-
-#### 'Link another account you own' doesn't work.
-
-See https://github.com/dimdenGD/OldTweetDeck/issues/259#issuecomment-2281786253 for a workaround.
-
-#### Some column isn't loading for me.
-
-You're getting rate limited. They'll comeback after some time.
-
-#### Likes tab aren't loading for me.
-
-This can not be fixed. Since Twitter made likes private, the API to retrieve likes is gone.
-
-
-
-
+Baseado no trabalho original de [dimdenGD/OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck).  
+Distribuído sob licença **MIT**.

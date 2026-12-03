@@ -1,0 +1,188 @@
+import { describe, expect, it } from 'vitest';
+import {
+  extractTimelineFromInstructions,
+  parseTweet,
+  parseTweetCard,
+  parseUser,
+  parseV2Notifications,
+} from '../src/api/parsers';
+
+describe('GraphQL & Notification Parsers', () => {
+  it('parses modern 2026 X user schema with core/avatar/counts', () => {
+    const user = parseUser({
+      rest_id: '12345',
+      is_blue_verified: true,
+      core: { name: 'Ana Silva', screen_name: 'anasilva' },
+      avatar: { image_url: 'http://pbs.twimg.com/profile_images/1/pic_normal.jpg' },
+      relationship_counts: { followers: 5200, following: 310 },
+      tweet_counts: { tweets: 980 },
+      profile_bio: { description: 'Frontend dev' },
+    });
+
+    expect(user.id).toBe('12345');
+    expect(user.name).toBe('Ana Silva');
+    expect(user.screenName).toBe('anasilva');
+    expect(user.avatarUrl).toBe('https://pbs.twimg.com/profile_images/1/pic_bigger.jpg');
+    expect(user.verified).toBe(true);
+    expect(user.followersCount).toBe(5200);
+    expect(user.followingCount).toBe(310);
+    expect(user.bio).toBe('Frontend dev');
+  });
+
+  it('unwraps TweetWithVisibilityResults, expands Note Tweets, and extracts video MP4 + HLS', () => {
+    const tweet = parseTweet({
+      __typename: 'TweetWithVisibilityResults',
+      tweet: {
+        rest_id: '999',
+        core: {
+          user_results: {
+            result: {
+              rest_id: '42',
+              legacy: { name: 'Dev', screen_name: 'devuser' },
+            },
+          },
+        },
+        note_tweet: {
+          note_tweet_results: {
+            result: {
+              text: 'This is a long note tweet with full text beyond 280 chars https://t.co/vid',
+              entity_set: { urls: [], hashtags: [{ text: 'OpenDeck' }], user_mentions: [] },
+            },
+          },
+        },
+        legacy: {
+          id_str: '999',
+          full_text: 'Truncated...',
+          created_at: 'Thu Dec 03 18:00:00 +0000 2026',
+          favorite_count: 150,
+          retweet_count: 20,
+          reply_count: 5,
+          quote_count: 2,
+          extended_entities: {
+            media: [
+              {
+                id_str: 'm1',
+                type: 'video',
+                url: 'https://t.co/vid',
+                media_url_https: 'https://pbs.twimg.com/ext_tw_video_thumb/1.jpg',
+                video_info: {
+                  duration_millis: 12000,
+                  variants: [
+                    { content_type: 'application/x-mpegURL', url: 'https://video.twimg.com/stream.m3u8' },
+                    { bitrate: 832000, content_type: 'video/mp4', url: 'https://video.twimg.com/low.mp4' },
+                    { bitrate: 2176000, content_type: 'video/mp4', url: 'https://video.twimg.com/high.mp4' },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(tweet).not.toBeNull();
+    expect(tweet?.isNoteTweet).toBe(true);
+    expect(tweet?.text).toBe('This is a long note tweet with full text beyond 280 chars');
+    expect(tweet?.media[0].hlsUrl).toBe('https://video.twimg.com/stream.m3u8');
+    expect(tweet?.media[0].mp4Url).toBe('https://video.twimg.com/high.mp4');
+    expect(tweet?.likeCount).toBe(150);
+  });
+
+  it('extracts unified_card link previews cleanly', () => {
+    const card = parseTweetCard({
+      legacy: {
+        name: 'unified_card',
+        binding_values: [
+          {
+            key: 'unified_card',
+            value: {
+              string_value: JSON.stringify({
+                type: 'image_website',
+                components: ['media1', 'details1'],
+                component_objects: {
+                  media1: { type: 'media', data: { id: 'img1', destination: 'dest1' } },
+                  details1: { type: 'details', data: { title: { content: 'OpenDeck Release' }, subtitle: { content: 'Modern UI' }, destination: 'dest1' } },
+                },
+                media_entities: { img1: { type: 'photo', media_url_https: 'https://pbs.twimg.com/card.jpg' } },
+                destination_objects: { dest1: { type: 'browser', data: { url_data: { url: 'https://github.com/soupetersen/OpenDeck', vanity: 'github.com' } } } },
+              }),
+            },
+          },
+        ],
+      },
+    });
+
+    expect(card?.title).toBe('OpenDeck Release');
+    expect(card?.domain).toBe('github.com');
+    expect(card?.imageUrl).toBe('https://pbs.twimg.com/card.jpg');
+  });
+
+  it('skips promoted entries and reads top/bottom cursors from timeline instructions', () => {
+    const page = extractTimelineFromInstructions([
+      {
+        type: 'TimelineAddEntries',
+        entries: [
+          { entryId: 'cursor-top-1', content: { value: 'TOP_CUR' } },
+          { entryId: 'promoted-tweet-1', content: { itemContent: { tweet_results: { result: { rest_id: 'ad' } } } } },
+          {
+            entryId: 'tweet-100',
+            content: {
+              itemContent: {
+                tweet_results: {
+                  result: {
+                    rest_id: '100',
+                    core: { user_results: { result: { rest_id: '1', legacy: { name: 'U', screen_name: 'u' } } } },
+                    legacy: { id_str: '100', full_text: 'Hello OpenDeck', created_at: 'Thu Dec 03 18:00:00 +0000 2026' },
+                  },
+                },
+              },
+            },
+          },
+          { entryId: 'cursor-bottom-1', content: { value: 'BOT_CUR' } },
+        ],
+      },
+    ]);
+
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0].id).toBe('100');
+    expect(page.topCursor).toBe('TOP_CUR');
+    expect(page.bottomCursor).toBe('BOT_CUR');
+  });
+
+  it('parses v2 notifications payload', () => {
+    const res = parseV2Notifications({
+      globalObjects: {
+        users: { '1': { name: 'Maria', screen_name: 'maria' } },
+        tweets: { '50': { id_str: '50', user_id_str: '1', full_text: 'Nice deck!', created_at: 'Thu Dec 03 18:00:00 +0000 2026' } },
+        notifications: {
+          'n-1': {
+            id: 'n-1',
+            timestampMs: '1764790000000',
+            icon: { id: 'heart_icon' },
+            message: { text: 'Maria liked your post' },
+            template: {
+              aggregateUserActionsV1: {
+                fromUsers: [{ user: { id: '1' } }],
+                targetObjects: [{ tweet: { id: '50' } }],
+              },
+            },
+          },
+        },
+      },
+      timeline: {
+        instructions: [
+          {
+            addEntries: {
+              entries: [{ entryId: 'notification-n-1', content: { item: { content: { notification: { id: 'n-1' } } } } }],
+            },
+          },
+        ],
+      },
+    });
+
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0].kind).toBe('like');
+    expect(res.items[0].actors[0].screenName).toBe('maria');
+    expect(res.items[0].tweet?.text).toBe('Nice deck!');
+  });
+});

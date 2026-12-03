@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
+  ArrowUpCircle,
   ChevronLeft,
   ChevronRight,
   Feather,
@@ -24,6 +25,7 @@ export const Sidebar: React.FC = () => {
   const currentUser = useDeckStore((s) => s.currentUser);
   const settings = useDeckStore((s) => s.settings);
   const columns = useDeckStore((s) => s.columns);
+  const updateInfo = useDeckStore((s) => s.updateInfo);
   const updateSettings = useDeckStore((s) => s.updateSettings);
   const openComposer = useDeckStore((s) => s.openComposer);
   const setAddColumnOpen = useDeckStore((s) => s.setAddColumnOpen);
@@ -36,12 +38,16 @@ export const Sidebar: React.FC = () => {
 
   const [solverDiag, setSolverDiag] = useState<SolverDiagnostics>(() => challengeSolver.getDiagnostics());
   const [rateLimitSec, setRateLimitSec] = useState(0);
+  const [reqPerMin, setReqPerMin] = useState(0);
 
   useEffect(() => {
     const unsubSolver = challengeSolver.subscribe(setSolverDiag);
-    const updateRl = () => setRateLimitSec(Math.ceil(xClient.getGlobalRateLimitRemainingMs() / 1000));
+    const updateRl = () => {
+      setRateLimitSec(Math.ceil(xClient.getGlobalRateLimitRemainingMs() / 1000));
+      setReqPerMin(xClient.getRequestsPerMinute());
+    };
     const unsubApi = xClient.subscribeTelemetry(updateRl);
-    const interval = setInterval(updateRl, 2000);
+    const interval = setInterval(updateRl, 2500);
     return () => {
       unsubSolver();
       unsubApi();
@@ -195,38 +201,67 @@ export const Sidebar: React.FC = () => {
 
       {/* Bottom Section */}
       <div className="p-3 space-y-2 border-t" style={{ borderColor: 'var(--od-border)' }}>
+        {/* Update available notification pill */}
+        {updateInfo?.hasUpdate && (
+          <a
+            href={updateInfo.releaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`w-full py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-2 border transition-colors hover:brightness-110 ${
+              collapsed ? 'justify-center px-0' : 'px-2.5'
+            }`}
+            style={{
+              borderColor: 'rgba(14, 165, 233, 0.45)',
+              backgroundColor: 'rgba(14, 165, 233, 0.14)',
+              color: 'var(--od-accent)',
+            }}
+            title={`${t.updateAvailable}: v${updateInfo.latestVersion}`}
+          >
+            <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
+            {!collapsed && <span className="truncate">v{updateInfo.latestVersion} disponível</span>}
+          </a>
+        )}
+
         {/* Live Connection / Rate Limit Indicator */}
         {!collapsed && (
           <div
-            className="px-2.5 py-2 rounded-xl text-[11px] flex items-center gap-2 border"
+            className="px-2.5 py-2 rounded-xl text-[11px] flex items-center justify-between gap-2 border"
             style={{
               borderColor: rateLimitSec > 0 ? 'rgba(245, 158, 11, 0.35)' : 'var(--od-border)',
               backgroundColor: rateLimitSec > 0 ? 'rgba(245, 158, 11, 0.08)' : 'var(--od-bg-elevated)',
               color: rateLimitSec > 0 ? '#fbbf24' : 'var(--od-text-secondary)',
             }}
+            title={`${reqPerMin} ${t.requestsPerMin}`}
           >
-            <Activity
-              className="w-3.5 h-3.5 shrink-0"
-              style={{
-                color:
-                  rateLimitSec > 0
-                    ? '#f59e0b'
-                    : xClient.isMockMode()
-                      ? '#38bdf8'
-                      : solverDiag.state === 'error'
-                        ? '#ef4444'
-                        : '#10b981',
-              }}
-            />
-            <span className="truncate">
-              {rateLimitSec > 0
-                ? `429 (${rateLimitSec}s)`
-                : xClient.isMockMode()
-                  ? t.mockMode
-                  : solverDiag.state === 'error'
-                    ? t.solverError
-                    : t.liveMode}
-            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Activity
+                className="w-3.5 h-3.5 shrink-0"
+                style={{
+                  color:
+                    rateLimitSec > 0
+                      ? '#f59e0b'
+                      : xClient.isMockMode()
+                        ? '#38bdf8'
+                        : solverDiag.state === 'error'
+                          ? '#ef4444'
+                          : '#10b981',
+                }}
+              />
+              <span className="truncate">
+                {rateLimitSec > 0
+                  ? `429 (${rateLimitSec}s)`
+                  : xClient.isMockMode()
+                    ? t.mockMode
+                    : solverDiag.state === 'error'
+                      ? t.solverError
+                      : t.liveMode}
+              </span>
+            </div>
+            {reqPerMin > 0 && (
+              <span className="text-[10px] shrink-0 tabular-nums opacity-75">
+                {reqPerMin}/m
+              </span>
+            )}
           </div>
         )}
 

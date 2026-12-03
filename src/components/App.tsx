@@ -14,10 +14,14 @@ import { SettingsModal } from './SettingsModal';
 import { MediaLightbox } from './MediaLightbox';
 import { DiagnosticsBanner } from './DiagnosticsBanner';
 import { ShortcutsModal } from './ShortcutsModal';
+import { ArticleModal } from './ArticleModal';
+import { ListMembersModal } from './ListMembersModal';
+import { checkForUpdates } from '../api/updater';
 
 export const App: React.FC = () => {
   const settings = useDeckStore((s) => s.settings);
   const setCurrentUser = useDeckStore((s) => s.setCurrentUser);
+  const setUpdateInfo = useDeckStore((s) => s.setUpdateInfo);
   const toasts = useDeckStore((s) => s.toasts);
   const dismissToast = useDeckStore((s) => s.dismissToast);
   const composer = useDeckStore((s) => s.composer);
@@ -26,6 +30,13 @@ export const App: React.FC = () => {
   const [bootError, setBootError] = useState<ApiErrorDetail | null>(null);
 
   useKeyboardShortcuts();
+
+  // Check GitHub Releases / package.json for extension updates (cached 6h)
+  useEffect(() => {
+    void checkForUpdates(false)
+      .then((info) => setUpdateInfo(info))
+      .catch(() => {});
+  }, [setUpdateInfo]);
 
   // Sync theme & fontSize attributes onto #opendeck-root
   useEffect(() => {
@@ -89,6 +100,8 @@ export const App: React.FC = () => {
       <AddColumnModal />
       <ThreadDrawer />
       <UserProfileModal />
+      <ArticleModal />
+      <ListMembersModal />
       <SettingsModal />
       <ShortcutsModal />
       <MediaLightbox />

@@ -185,4 +185,67 @@ describe('GraphQL & Notification Parsers', () => {
     expect(res.items[0].actors[0].screenName).toBe('maria');
     expect(res.items[0].tweet?.text).toBe('Nice deck!');
   });
+
+  it('parses interactive Polls, X Articles, Communities, and Edited tweet flags', () => {
+    const tweet = parseTweet({
+      rest_id: '777',
+      core: {
+        user_results: {
+          result: { rest_id: '9', legacy: { name: 'Editor', screen_name: 'editor' } },
+        },
+      },
+      edit_control: {
+        edit_tweet_ids: ['776', '777'],
+      },
+      community_results: {
+        result: {
+          id_str: 'comm-42',
+          name: 'TypeScript BR',
+          member_count: 1500,
+        },
+      },
+      article: {
+        article_results: {
+          result: {
+            rest_id: 'art-1',
+            title: 'Deep Dive OpenDeck',
+            preview_text: 'Resumo do artigo',
+            cover_media: { media_info: { original_img_url: 'https://pbs.twimg.com/art.jpg' } },
+            content_state: {
+              blocks: [{ text: 'Primeiro parágrafo.' }, { text: 'Segundo parágrafo.' }],
+            },
+          },
+        },
+      },
+      card: {
+        rest_id: 'card://poll-777',
+        legacy: {
+          name: 'poll2choice_text_only',
+          binding_values: [
+            { key: 'choice1_label', value: { string_value: 'Sim' } },
+            { key: 'choice1_count', value: { string_value: '40' } },
+            { key: 'choice2_label', value: { string_value: 'Não' } },
+            { key: 'choice2_count', value: { string_value: '10' } },
+            { key: 'counts_are_final', value: { boolean_value: false } },
+          ],
+        },
+      },
+      legacy: {
+        id_str: '777',
+        full_text: 'Confira enquete e artigo!',
+        created_at: 'Thu Dec 03 18:00:00 +0000 2026',
+        bookmark_count: 12,
+      },
+    });
+
+    expect(tweet).not.toBeNull();
+    expect(tweet?.isEdited).toBe(true);
+    expect(tweet?.bookmarkCount).toBe(12);
+    expect(tweet?.community).toEqual({ id: 'comm-42', name: 'TypeScript BR', memberCount: 1500 });
+    expect(tweet?.article?.title).toBe('Deep Dive OpenDeck');
+    expect(tweet?.article?.paragraphs).toEqual(['Primeiro parágrafo.', 'Segundo parágrafo.']);
+    expect(tweet?.poll?.choices).toHaveLength(2);
+    expect(tweet?.poll?.totalVotes).toBe(50);
+    expect(tweet?.poll?.isFinal).toBe(false);
+  });
 });

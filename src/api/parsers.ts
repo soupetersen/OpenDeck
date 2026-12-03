@@ -4,11 +4,15 @@ import type {
   MediaVariant,
   NotificationItem,
   NotificationKind,
+  PollChoice,
   TimelinePage,
   ThreadResult,
   Tweet,
+  TweetArticle,
   TweetCard,
+  TweetCommunity,
   TweetEntities,
+  TweetPoll,
   User,
 } from '../types/twitter';
 
@@ -249,6 +253,74 @@ function stripTrailingMediaUrls(text: string, media: MediaItem[]): string {
   return out;
 }
 
+export function parsePoll(card: Raw | undefined): TweetPoll | undefined {
+  const legacy = card?.legacy;
+  if (!legacy || typeof legacy.name !== 'string' || !legacy.name.includes('poll')) return undefined;
+
+  const bindings: Record<string, Raw> = Array.isArray(legacy.binding_values)
+    ? Object.fromEntries(
+        legacy.binding_values
+          .filter((entry: Raw) => entry?.key && entry.value)
+          .map((entry: Raw) => [entry.key, entry.value])
+      )
+    : legacy.binding_values || {};
+
+  const choices: PollChoice[] = [];
+  for (let i = 1; i <= 4; i++) {
+    const label = bindings[`choice${i}_label`]?.string_value;
+    if (typeof label === 'string' && label.length > 0) {
+      const votes = Number(bindings[`choice${i}_count`]?.string_value ?? 0);
+      choices.push({ index: i, label, votes: Number.isNaN(votes) ? 0 : votes });
+    }
+  }
+  if (choices.length < 2) return undefined;
+
+  const totalVotes = choices.reduce((acc, c) => acc + c.votes, 0);
+  const selectedRaw = bindings.selected_choice?.string_value;
+  const selectedChoice = selectedRaw ? Number(selectedRaw) : undefined;
+
+  return {
+    cardUri: String(legacy.url ?? card.rest_id ?? ''),
+    cardName: legacy.name,
+    choices,
+    totalVotes,
+    endsAt: bindings.end_datetime_utc?.string_value,
+    isFinal: Boolean(bindings.counts_are_final?.boolean_value),
+    selectedChoice: selectedChoice && !Number.isNaN(selectedChoice) ? selectedChoice : undefined,
+  };
+}
+
+export function parseArticle(result: Raw | undefined, tweetId: string): TweetArticle | undefined {
+  const art = result?.article?.article_results?.result;
+  if (!art || typeof art.title !== 'string') return undefined;
+
+  const blocks: Raw[] = art.content_state?.blocks ?? [];
+  const paragraphs = blocks
+    .map((b) => (typeof b?.text === 'string' ? b.text.trim() : ''))
+    .filter(Boolean);
+
+  return {
+    id: String(art.rest_id ?? art.id ?? tweetId),
+    title: art.title,
+    previewText: typeof art.preview_text === 'string' ? art.preview_text : paragraphs[0],
+    coverImageUrl:
+      art.cover_media?.media_info?.original_img_url ??
+      art.cover_media?.media_info?.url,
+    paragraphs: paragraphs.length > 0 ? paragraphs : undefined,
+    url: `https://x.com/i/article/${art.rest_id ?? tweetId}`,
+  };
+}
+
+function parseCommunity(result: Raw | undefined): TweetCommunity | undefined {
+  const comm = result?.community_results?.result;
+  if (!comm || !comm.name) return undefined;
+  return {
+    id: String(comm.id_str ?? comm.rest_id ?? ''),
+    name: String(comm.name),
+    memberCount: comm.member_count != null ? Number(comm.member_count) : undefined,
+  };
+}
+
 export function parseTweet(rawResult: Raw | undefined, depth = 0): Tweet | null {
   if (!rawResult || depth > 3) return null;
 
@@ -320,6 +392,13 @@ export function parseTweet(rawResult: Raw | undefined, depth = 0): Tweet | null 
   }
 
   const counts: Raw = result.counts ?? {};
+  const poll = parsePoll(result.card);
+  const article = parseArticle(result, id);
+  const community = parseCommunity(result);
+  const editIds: unknown =
+    result.edit_control?.edit_tweet_ids ??
+    result.edit_control?.edit_control_initial?.edit_tweet_ids;
+  const isEdited = Array.isArray(editIds) && editIds.length > 1;
 
   return {
     id,
@@ -329,7 +408,10 @@ export function parseTweet(rawResult: Raw | undefined, depth = 0): Tweet | null 
     user: author,
     media,
     entities,
-    card: parseTweetCard(result.card),
+    card: poll ? undefined : parseTweetCard(result.card),
+    poll,
+    article,
+    community,
     communityNote: parseCommunityNote(result.birdwatch_pivot),
     quotedTweet,
     inReplyToTweetId: legacy.in_reply_to_status_id_str ? String(legacy.in_reply_to_status_id_str) : undefined,
@@ -346,6 +428,7 @@ export function parseTweet(rawResult: Raw | undefined, depth = 0): Tweet | null 
     lang: legacy.lang,
     source: typeof result.source === 'string' ? result.source.replace(/<[^>]+>/g, '') : undefined,
     isNoteTweet: Boolean(note),
+    isEdited,
     possiblySensitive: Boolean(legacy.possibly_sensitive),
     limitedReplyText: limitation?.prompt?.subtext?.text,
   };

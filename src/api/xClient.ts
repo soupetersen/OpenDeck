@@ -76,6 +76,8 @@ class XApiClient {
   private inFlight = new Map<string, Promise<unknown>>();
   private listeners = new Set<() => void>();
   private globalRateLimitedUntil = 0;
+  private requestTimestamps: number[] = [];
+  private translationCache = new Map<string, { text: string; sourceLang: string }>();
 
   isMockMode(): boolean {
     return !isRunningOnX();
@@ -88,6 +90,24 @@ class XApiClient {
 
   private emitTelemetry() {
     for (const cb of this.listeners) cb();
+  }
+
+  private recordRequest() {
+    const now = Date.now();
+    this.requestTimestamps.push(now);
+    const cutoff = now - 60_000;
+    while (this.requestTimestamps.length > 0 && this.requestTimestamps[0] < cutoff) {
+      this.requestTimestamps.shift();
+    }
+    this.emitTelemetry();
+  }
+
+  getRequestsPerMinute(): number {
+    const cutoff = Date.now() - 60_000;
+    while (this.requestTimestamps.length > 0 && this.requestTimestamps[0] < cutoff) {
+      this.requestTimestamps.shift();
+    }
+    return this.requestTimestamps.length;
   }
 
   getGlobalRateLimitRemainingMs(): number {
@@ -165,6 +185,7 @@ class XApiClient {
 
     const parsed = new URL(url);
     const headers = await this.buildHeaders(parsed.pathname, method, true);
+    this.recordRequest();
 
     let res: Response;
     try {
@@ -568,9 +589,10 @@ class XApiClient {
     return parseTweet(result);
   }
 
-  async uploadMedia(file: File, altText?: string): Promise<string> {
-    if (this.isMockMode()) return mockClient.uploadMedia(file, altText);
+  async uploadMedia(file: File, altText?: string, onProgress?: (pct: number) => void): Promise<string> {
+    if (this.isMockMode()) return mockClient.uploadMedia(file, altText, onProgress);
 
+    onProgress?.(5);
     const uploadUrl = `https://upload.${location.hostname}/i/media/upload.json`;
     const isVideo = file.type.startsWith('video/');
     const isGif = file.type === 'image/gif';
@@ -593,9 +615,11 @@ class XApiClient {
     if (!initRes.ok) throw new Error(`Media INIT failed (${initRes.status})`);
     const initData = (await initRes.json()) as { media_id_string: string };
     const mediaId = initData.media_id_string;
+    onProgress?.(15);
 
     // 2. APPEND (chunked 4MB slices)
     const chunkSize = 4 * 1024 * 1024;
+    const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
     let segmentIndex = 0;
     for (let offset = 0; offset < file.size; offset += chunkSize) {
       const slice = file.slice(offset, offset + chunkSize);
@@ -613,6 +637,7 @@ class XApiClient {
         body: form,
       });
       if (!appendRes.ok) throw new Error(`Media APPEND failed (${appendRes.status})`);
+      onProgress?.(Math.min(80, 15 + Math.round((segmentIndex / totalChunks) * 65)));
     }
 
     // 3. FINALIZE
@@ -624,6 +649,7 @@ class XApiClient {
     });
     if (!finRes.ok) throw new Error(`Media FINALIZE failed (${finRes.status})`);
     const finData = (await finRes.json()) as { processing_info?: { check_after_secs?: number; state?: string } };
+    onProgress?.(90);
 
     // 4. Poll processing status for videos/GIFs
     if (finData.processing_info) {
@@ -652,7 +678,80 @@ class XApiClient {
       }).catch(() => {});
     }
 
+    onProgress?.(100);
     return mediaId;
+  }
+
+  async fetchCommunityTimeline(communityId: string, cursor?: string): Promise<TimelinePage<Tweet>> {
+    if (this.isMockMode()) return mockClient.fetchCommunityTimeline(communityId);
+    return this.dedupe(`community:${communityId}:${cursor ?? 'top'}`, async () => {
+      const vars: Record<string, unknown> = {
+        communityId,
+        count: 30,
+        rankingMode: 'Recency',
+        withCommunity: true,
+      };
+      if (cursor) vars.cursor = cursor;
+      const data = await this.graphqlGet('CommunityTweetsTimeline', vars);
+      const instructions =
+        data?.data?.communityResults?.result?.ranked_community_timeline?.timeline?.instructions ??
+        data?.data?.communityResults?.result?.community_timeline?.timeline?.instructions ??
+        [];
+      return extractTimelineFromInstructions(instructions);
+    });
+  }
+
+  async votePoll(tweetId: string, cardUri: string, cardName: string, choiceIndex: number): Promise<void> {
+    if (this.isMockMode()) return mockClient.votePoll(tweetId, choiceIndex);
+    const url = `https://caps.${location.hostname}/v2/capi/passthrough/1`;
+    const headers = await this.buildHeaders('/v2/capi/passthrough/1', 'POST', false);
+    headers['content-type'] = 'application/x-www-form-urlencoded';
+
+    const form = new URLSearchParams({
+      'twitter:string:card_uri': cardUri,
+      'twitter:long:original_tweet_id': tweetId,
+      'twitter:string:response_card_name': cardName,
+      'twitter:string:selected_choice': String(choiceIndex),
+      'twitter:string:cards_platform': 'Web-12',
+    });
+
+    this.recordRequest();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: form.toString(),
+    });
+    if (!res.ok) {
+      throw new XApiError({
+        code: 'api_error',
+        message: `Não foi possível registrar o voto na enquete (HTTP ${res.status}).`,
+        status: res.status,
+        endpoint: '/v2/capi/passthrough/1',
+      });
+    }
+  }
+
+  async fetchListMembers(listId: string): Promise<User[]> {
+    if (this.isMockMode()) return mockClient.fetchListMembers(listId);
+    const url = `${getBaseOrigin()}/i/api/1.1/lists/members.json?list_id=${encodeURIComponent(listId)}&count=100&skip_status=true&include_entities=false`;
+    const data = await this.requestJson(url, 'GET', 'list_members');
+    const users = Array.isArray(data?.users) ? data.users : [];
+    return users.map((u: Record<string, unknown>) => parseUser({ rest_id: u.id_str, legacy: u }, String(u.id_str ?? '')));
+  }
+
+  async addListMember(listId: string, screenName: string): Promise<User> {
+    if (this.isMockMode()) return mockClient.addListMember(listId, screenName);
+    const user = await this.fetchUserByScreenName(screenName);
+    const url = `${getBaseOrigin()}/i/api/1.1/lists/members/create.json?list_id=${encodeURIComponent(listId)}&user_id=${encodeURIComponent(user.id)}`;
+    await this.requestJson(url, 'POST', 'list_add_member');
+    return user;
+  }
+
+  async removeListMember(listId: string, userId: string): Promise<void> {
+    if (this.isMockMode()) return mockClient.removeListMember(listId, userId);
+    const url = `${getBaseOrigin()}/i/api/1.1/lists/members/destroy.json?list_id=${encodeURIComponent(listId)}&user_id=${encodeURIComponent(userId)}`;
+    await this.requestJson(url, 'POST', 'list_remove_member');
   }
 
   async likeTweet(tweetId: string): Promise<void> {
@@ -691,15 +790,31 @@ class XApiClient {
   }
 
   async translateTweet(tweetId: string): Promise<{ text: string; sourceLang: string }> {
-    if (this.isMockMode()) return mockClient.translateTweet(tweetId);
+    const cached = this.translationCache.get(tweetId);
+    if (cached) return cached;
+
+    if (this.isMockMode()) {
+      const res = await mockClient.translateTweet(tweetId);
+      this.translationCache.set(tweetId, res);
+      return res;
+    }
+
     const url = `${getBaseOrigin()}/i/api/1.1/strato/column/None/tweetId=${encodeURIComponent(
       tweetId
     )},destinationLanguage=None,translationSource=Some(Google),feature=None,timeout=None,onlyCached=None/translation/service/translateTweet`;
     const data = await this.requestJson(url, 'GET', 'translate');
-    return {
+    const result = {
       text: String(data?.translation ?? ''),
       sourceLang: String(data?.sourceLanguage ?? 'auto'),
     };
+    if (result.text) {
+      if (this.translationCache.size > 500) {
+        const firstKey = this.translationCache.keys().next().value;
+        if (firstKey) this.translationCache.delete(firstKey);
+      }
+      this.translationCache.set(tweetId, result);
+    }
+    return result;
   }
 }
 

@@ -39,6 +39,8 @@ window.addEventListener('message', (event) => {
     chrome.storage.local.set(msg.items, () => {
       window.postMessage({ channel: CHANNEL, type: 'storageSetResult', requestId: msg.requestId }, '*');
     });
+  } else if (msg.type === 'reloadExtension') {
+    chrome.runtime.sendMessage({ action: 'reloadExtension' });
   }
 });
 

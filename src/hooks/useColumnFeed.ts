@@ -4,6 +4,24 @@ import type { ApiErrorDetail } from '../types/twitter';
 import { xClient, XApiError } from '../api/xClient';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
+import { playNotificationSound, sendDesktopNotification } from '../utils/alerts';
+
+// Shared idle-activity tracker for Rate Limit Saver (#517, #495, #487)
+let lastInteractionAt = Date.now();
+let interactionListenersBound = false;
+
+function ensureInteractionTracking() {
+  if (interactionListenersBound || typeof window === 'undefined') return;
+  interactionListenersBound = true;
+  const bump = () => {
+    lastInteractionAt = Date.now();
+  };
+  window.addEventListener('pointerdown', bump, { passive: true });
+  window.addEventListener('keydown', bump, { passive: true });
+  window.addEventListener('wheel', bump, { passive: true });
+}
+
+const IDLE_PAUSE_MS = 3 * 60_000;
 
 function toErrorDetail(err: unknown): ApiErrorDetail {
   if (err instanceof XApiError) return err.detail;
@@ -22,6 +40,10 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
   const appendOlderTweets = useTimelineStore((s) => s.appendOlderTweets);
   const fetchingRef = useRef(false);
 
+  useEffect(() => {
+    ensureInteractionTracking();
+  }, []);
+
   const fetchLatest = useCallback(
     async (isManual = false) => {
       if (fetchingRef.current) return;
@@ -30,7 +52,10 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
 
       try {
         if (column.type === 'notifications') {
+          const prevNotifs = useTimelineStore.getState().getColumnData(column.id).notifications;
+          const prevIds = new Set(prevNotifs.map((n) => n.id));
           const page = await xClient.fetchNotifications();
+          const freshNotifs = prevNotifs.length > 0 ? page.items.filter((n) => !prevIds.has(n.id)) : [];
           setColumnState(column.id, {
             notifications: page.items,
             topCursor: page.topCursor,
@@ -39,6 +64,13 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
             error: undefined,
             lastUpdatedAt: Date.now(),
           });
+          if (!isManual && freshNotifs.length > 0) {
+            const currentSettings = useDeckStore.getState().settings;
+            if (column.soundAlert) playNotificationSound(currentSettings.soundPreset);
+            if (column.desktopNotify) {
+              sendDesktopNotification(`OpenDeck • ${column.title}`, freshNotifs[0].message);
+            }
+          }
           return;
         }
 
@@ -63,6 +95,9 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
             break;
           case 'topic':
             page = await xClient.fetchTopicTimeline(column.topicId || '1925949722688126976');
+            break;
+          case 'community':
+            page = await xClient.fetchCommunityTimeline(column.communityId || '');
             break;
           case 'mentions':
             page = await xClient.fetchMentions();
@@ -89,8 +124,28 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
         }
 
         if (page) {
+          const prevData = useTimelineStore.getState().getColumnData(column.id);
+          const hadInitial = prevData.tweets.length > 0;
+          const prevIds = new Set([...prevData.tweets.map((t) => t.id), ...prevData.pendingTweets.map((t) => t.id)]);
+          const fresh = hadInitial ? page.items.filter((t) => !prevIds.has(t.id)) : [];
+
           const bufferPending = !isManual && Boolean(isScrolledDownRef.current);
           mergeNewTweets(column.id, page.items, bufferPending, page.topCursor, page.bottomCursor);
+
+          if (!isManual && fresh.length > 0) {
+            const currentSettings = useDeckStore.getState().settings;
+            if (column.soundAlert) {
+              playNotificationSound(currentSettings.soundPreset);
+            }
+            if (column.desktopNotify) {
+              const newest = fresh[0];
+              sendDesktopNotification(
+                `${column.title} • @${newest.user.screenName}`,
+                newest.text.slice(0, 140),
+                newest.user.avatarUrl
+              );
+            }
+          }
         }
       } catch (err) {
         setColumnState(column.id, { loading: false, error: toErrorDetail(err) });
@@ -101,12 +156,16 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
     [
       column.id,
       column.type,
+      column.title,
       column.topicId,
+      column.communityId,
       column.searchQuery,
       column.searchProduct,
       column.listId,
       column.userId,
       column.username,
+      column.soundAlert,
+      column.desktopNotify,
       isScrolledDownRef,
       mergeNewTweets,
       setColumnState,
@@ -144,6 +203,9 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
         case 'topic':
           page = await xClient.fetchTopicTimeline(column.topicId || '', cursor);
           break;
+        case 'community':
+          page = await xClient.fetchCommunityTimeline(column.communityId || '', cursor);
+          break;
         case 'mentions':
           page = await xClient.fetchMentions(cursor);
           break;
@@ -175,16 +237,18 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
     void fetchLatest(true);
   }, [fetchLatest, refreshSignal]);
 
-  // Smart auto-refresh with background tab throttling (4x slower when hidden)
+  // Smart auto-refresh with background tab throttling & Rate Limit Saver idle pause
   useEffect(() => {
     if (column.paused || column.refreshIntervalSec <= 0) return;
 
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
       const hiddenMultiplier = document.hidden && settings.slowInBackground ? 4 : 1;
-      const ms = column.refreshIntervalSec * 1000 * hiddenMultiplier;
+      const saverMultiplier = settings.rateLimitSaver ? 1.5 : 1;
+      const ms = Math.round(column.refreshIntervalSec * 1000 * hiddenMultiplier * saverMultiplier);
       timer = setTimeout(async () => {
-        if (!column.paused) {
+        const isIdle = settings.rateLimitSaver && Date.now() - lastInteractionAt > IDLE_PAUSE_MS;
+        if (!column.paused && !isIdle) {
           await fetchLatest(false);
         }
         schedule();
@@ -201,7 +265,7 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [column.paused, column.refreshIntervalSec, settings.slowInBackground, fetchLatest]);
+  }, [column.paused, column.refreshIntervalSec, settings.slowInBackground, settings.rateLimitSaver, fetchLatest]);
 
   return {
     data: data ?? { tweets: [], pendingTweets: [], notifications: [], trends: [], loading: true, loadingMore: false },

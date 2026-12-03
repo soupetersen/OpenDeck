@@ -124,10 +124,13 @@ let MOCK_TWEETS: Tweet[] = [
     ],
     entities: { urls: [], hashtags: ['OpenDeck', 'React'], mentions: [], symbols: [] },
     quotedTweet: QUOTED_TWEET,
+    community: { id: 'comm-frontend-br', name: 'Frontend & React Brasil' },
+    isEdited: true,
     replyCount: 14,
     retweetCount: 38,
     likeCount: 245,
     quoteCount: 6,
+    bookmarkCount: 41,
     viewsCount: 12400,
     liked: true,
     retweeted: false,
@@ -137,15 +140,28 @@ let MOCK_TWEETS: Tweet[] = [
   {
     id: '20002',
     conversationId: '20002',
-    text: 'Dica rápida de UX para dashboards multi-coluna:\n\n1. Arraste qualquer coluna pelo cabeçalho para reordenar\n2. Arraste a borda direita para ajustar a largura individual\n3. Use filtros por coluna para esconder RTs ou ver só mídia\n4. Pressione "?" para ver todos os atalhos de teclado ⌨️',
+    text: 'Dica rápida de UX para dashboards multi-coluna (Note Tweet longo para testar colapso):\n\n1. Arraste qualquer coluna pelo cabeçalho para reordenar livremente\n2. Arraste a borda direita para ajustar a largura individual em pixels\n3. Use filtros por coluna para esconder RTs, silenciar palavras ou ver só mídia\n4. Ative alertas sonoros ou notificações desktop apenas nas colunas críticas\n5. Use Ctrl+V no compositor para colar imagens direto da área de transferência\n6. Pressione "?" para ver todos os atalhos de teclado ⌨️\n\nTudo roda 100% localmente no seu navegador sem depender de servidores de terceiros.',
     createdAt: minsAgo(14),
     user: USERS.design,
     media: [],
     entities: { urls: [], hashtags: [], mentions: [], symbols: [] },
+    poll: {
+      cardUri: 'card://mock-poll-20002',
+      cardName: 'poll3choice_text_only',
+      choices: [
+        { index: 1, label: 'AMOLED (Preto puro)', votes: 612 },
+        { index: 2, label: 'Escuro (Dim)', votes: 438 },
+        { index: 3, label: 'Claro (Light)', votes: 94 },
+      ],
+      totalVotes: 1144,
+      endsAt: new Date(now + 18 * 3600_000).toISOString(),
+      isFinal: false,
+    },
     replyCount: 9,
     retweetCount: 54,
     likeCount: 412,
     quoteCount: 11,
+    bookmarkCount: 83,
     viewsCount: 19800,
     liked: false,
     retweeted: true,
@@ -173,17 +189,23 @@ let MOCK_TWEETS: Tweet[] = [
       mentions: [],
       symbols: [],
     },
-    card: {
-      url: 'https://github.com/soupetersen/OpenDeck',
-      title: 'soupetersen/OpenDeck — Modern Open-Source Deck for X',
-      description: 'Draggable & resizable columns, native video player, local solver, For You & Topics.',
-      domain: 'github.com',
-      imageUrl: 'https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=900&q=80',
+    article: {
+      id: 'article-20003',
+      title: 'Como reconstruímos o TweetDeck do zero em React 19 + MV3 local',
+      previewText: 'Um mergulho técnico em virtualização de colunas, auto-cura de Query IDs GraphQL e solver sandboxed 100% offline.',
+      coverImageUrl: 'https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=900&q=80',
+      paragraphs: [
+        'Em 2022, a versão clássica do TweetDeck congelou no tempo com um bundle minificado em jQuery e Flight.js. Com a migração do X para GraphQL e o desafio x-client-transaction-id, manter remendos externos ficou cada vez mais frágil.',
+        'O OpenDeck substitui toda a camada de interface por React 19, Tailwind v4 e @tanstack/react-virtual, mantendo cada coluna suave a 60fps mesmo com milhares de posts carregados.',
+        'Além disso, o motor de descoberta dinâmica extrai os Query IDs mais recentes direto do bundle ativo do x.com, enquanto o solver roda em uma página sandboxed local da extensão — zero dependência de servidores terceiros.',
+      ],
+      url: 'https://x.com/i/article/article-20003',
     },
     replyCount: 23,
     retweetCount: 91,
     likeCount: 678,
     quoteCount: 15,
+    bookmarkCount: 192,
     viewsCount: 54900,
     liked: false,
     retweeted: false,
@@ -283,6 +305,12 @@ const MOCK_LISTS: TwitterList[] = [
   { id: 'list-2', name: 'IA & Open Source', description: 'Modelos abertos, ferramentas e pesquisa', memberCount: 72, subscriberCount: 340, ownerScreenName: 'soupetersen' },
   { id: 'list-3', name: 'Notícias Tech BR', description: 'Acompanhamento em tempo real', memberCount: 31, subscriberCount: 85, ownerScreenName: 'soupetersen' },
 ];
+
+const MOCK_LIST_MEMBERS: Record<string, User[]> = {
+  'list-1': [USERS.dev, USERS.design],
+  'list-2': [USERS.ai, USERS.dev],
+  'list-3': [USERS.news, USERS.ai],
+};
 
 const MOCK_TRENDS: TrendItem[] = [
   { name: '#OpenDeck', query: '#OpenDeck', tweetVolume: 18400, category: 'Tecnologia' },
@@ -489,9 +517,57 @@ export const mockClient = {
     return newTweet;
   },
 
-  async uploadMedia(_file: File, _altText?: string): Promise<string> {
-    await delay(300);
+  async uploadMedia(_file: File, _altText?: string, onProgress?: (pct: number) => void): Promise<string> {
+    onProgress?.(35);
+    await delay(140);
+    onProgress?.(80);
+    await delay(140);
+    onProgress?.(100);
     return `mock-media-${Date.now()}`;
+  },
+
+  async fetchCommunityTimeline(_communityId: string): Promise<TimelinePage<Tweet>> {
+    await delay(180);
+    return { items: [...MOCK_TWEETS.slice(0, 4)], bottomCursor: 'mock-bottom' };
+  },
+
+  async votePoll(tweetId: string, choiceIndex: number): Promise<void> {
+    await delay(150);
+    MOCK_TWEETS = MOCK_TWEETS.map((t) => {
+      if (t.id !== tweetId || !t.poll) return t;
+      const choices = t.poll.choices.map((c) =>
+        c.index === choiceIndex ? { ...c, votes: c.votes + 1 } : c
+      );
+      return {
+        ...t,
+        poll: {
+          ...t.poll,
+          choices,
+          totalVotes: choices.reduce((s, c) => s + c.votes, 0),
+          selectedChoice: choiceIndex,
+        },
+      };
+    });
+  },
+
+  async fetchListMembers(listId: string): Promise<User[]> {
+    await delay(140);
+    return [...(MOCK_LIST_MEMBERS[listId] ?? [USERS.dev, USERS.design])];
+  },
+
+  async addListMember(listId: string, screenName: string): Promise<User> {
+    await delay(160);
+    const user = await this.fetchUserByScreenName(screenName);
+    const list = MOCK_LIST_MEMBERS[listId] ?? [];
+    if (!list.some((u) => u.id === user.id)) {
+      MOCK_LIST_MEMBERS[listId] = [user, ...list];
+    }
+    return user;
+  },
+
+  async removeListMember(listId: string, userId: string): Promise<void> {
+    await delay(140);
+    MOCK_LIST_MEMBERS[listId] = (MOCK_LIST_MEMBERS[listId] ?? []).filter((u) => u.id !== userId);
   },
 
   async likeTweet(id: string) {

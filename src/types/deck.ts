@@ -8,6 +8,7 @@ export type ColumnType =
   | 'user'
   | 'bookmarks'
   | 'topic'
+  | 'community'
   | 'explore';
 
 export type SearchProduct = 'Latest' | 'Top' | 'Media' | 'People';
@@ -29,6 +30,8 @@ export interface ColumnConfig {
   refreshIntervalSec: number; // 0 = manual only
   paused: boolean;
   autoScroll: boolean;
+  soundAlert?: boolean;
+  desktopNotify?: boolean;
   filters: ColumnFilters;
   // Type-specific parameters
   searchQuery?: string;
@@ -39,11 +42,15 @@ export interface ColumnConfig {
   username?: string;
   topicId?: string;
   topicName?: string;
+  communityId?: string;
+  communityName?: string;
 }
 
 export type ThemeMode = 'dim' | 'amoled' | 'light';
 export type DensityMode = 'compact' | 'comfortable' | 'spacious';
 export type Language = 'pt-BR' | 'en';
+export type LinkCopyDomain = 'x.com' | 'fixupx.com' | 'fxtwitter.com' | 'vxtwitter.com';
+export type SoundPreset = 'chime' | 'pop' | 'ping';
 
 export interface DeckSettings {
   theme: ThemeMode;
@@ -53,11 +60,19 @@ export interface DeckSettings {
   defaultColumnWidth: number;
   defaultRefreshSec: number;
   slowInBackground: boolean;
+  rateLimitSaver: boolean;
   autoplayGifs: boolean;
   showMediaPreviews: boolean;
   showSensitiveMedia: boolean;
+  showViewsCount: boolean;
+  collapseLongTweets: boolean;
+  autoTranslate: boolean;
   relativeTimestamps: boolean;
   sidebarCollapsed: boolean;
+  linkCopyDomain: LinkCopyDomain;
+  soundPreset: SoundPreset;
+  globalMutedWords: string[];
+  globalMutedUsers: string[];
 }
 
 export interface DraftTweet {
@@ -96,11 +111,19 @@ export const DEFAULT_SETTINGS: DeckSettings = {
   fontSize: 'md',
   language: 'pt-BR',
   defaultColumnWidth: 370,
-  defaultRefreshSec: 45,
+  defaultRefreshSec: 60,
   slowInBackground: true,
+  rateLimitSaver: true,
   autoplayGifs: true,
   showMediaPreviews: true,
   showSensitiveMedia: false,
+  showViewsCount: true,
+  collapseLongTweets: true,
+  autoTranslate: false,
   relativeTimestamps: true,
   sidebarCollapsed: false,
+  linkCopyDomain: 'x.com',
+  soundPreset: 'chime',
+  globalMutedWords: [],
+  globalMutedUsers: [],
 };

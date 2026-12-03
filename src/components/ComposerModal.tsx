@@ -46,6 +46,7 @@ export const ComposerModal: React.FC = () => {
   ]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [showDrafts, setShowDrafts] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -58,12 +59,13 @@ export const ComposerModal: React.FC = () => {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, text } : it)));
   };
 
-  const handleAttachFiles = (files: FileList | null) => {
+  const handleAttachFiles = (files: FileList | File[] | null, targetIdx = activeIdx) => {
     if (!files) return;
     const selected = Array.from(files).slice(0, 4);
+    if (selected.length === 0) return;
     setItems((prev) =>
       prev.map((it, i) => {
-        if (i !== activeIdx) return it;
+        if (i !== targetIdx) return it;
         const added: AttachedMedia[] = selected.map((file) => ({
           id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           file,
@@ -73,6 +75,21 @@ export const ComposerModal: React.FC = () => {
         return { ...it, media: [...it.media, ...added].slice(0, 4) };
       })
     );
+  };
+
+  const handlePaste = (idx: number, e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const pastedFiles: File[] = [];
+    for (const item of Array.from(e.clipboardData?.items ?? [])) {
+      if (item.kind === 'file' && (item.type.startsWith('image/') || item.type.startsWith('video/'))) {
+        const f = item.getAsFile();
+        if (f) pastedFiles.push(f);
+      }
+    }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      handleAttachFiles(pastedFiles, idx);
+      pushToast(`${pastedFiles.length} mídia(s) colada(s) da área de transferência`, 'info');
+    }
   };
 
   const removeAttachment = (itemIdx: number, attId: string) => {
@@ -111,6 +128,7 @@ export const ComposerModal: React.FC = () => {
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true);
+    setUploadProgress(null);
     try {
       let prevTweetId: string | undefined =
         composer.mode === 'reply' ? composer.replyTo?.retweetedStatusId ?? composer.replyTo?.id : undefined;
@@ -120,6 +138,9 @@ export const ComposerModal: React.FC = () => {
           ? `https://x.com/${composer.quoteTweet.user.screenName}/status/${composer.quoteTweet.retweetedStatusId ?? composer.quoteTweet.id}`
           : undefined;
 
+      const totalMedia = items.reduce((sum, it) => sum + it.media.length, 0);
+      let uploadedMediaCount = 0;
+
       let firstCreated = null;
       for (let i = 0; i < items.length; i++) {
         const entry = items[i];
@@ -127,7 +148,12 @@ export const ComposerModal: React.FC = () => {
 
         const mediaIds: string[] = [];
         for (const att of entry.media) {
-          const mediaId = await xClient.uploadMedia(att.file, att.altText);
+          const basePct = totalMedia > 0 ? (uploadedMediaCount / totalMedia) * 100 : 0;
+          const stepPct = totalMedia > 0 ? 100 / totalMedia : 100;
+          const mediaId = await xClient.uploadMedia(att.file, att.altText, (pct) => {
+            setUploadProgress(Math.round(basePct + (pct / 100) * stepPct));
+          });
+          uploadedMediaCount++;
           mediaIds.push(mediaId);
         }
 
@@ -154,6 +180,7 @@ export const ComposerModal: React.FC = () => {
       pushToast(`Erro ao publicar: ${err instanceof Error ? err.message : String(err)}`, 'error');
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -302,6 +329,7 @@ export const ComposerModal: React.FC = () => {
                       rows={items.length > 1 ? 3 : 4}
                       value={item.text}
                       onChange={(e) => updateText(idx, e.target.value)}
+                      onPaste={(e) => handlePaste(idx, e)}
                       onKeyDown={(e) => {
                         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                           e.preventDefault();
@@ -410,6 +438,22 @@ export const ComposerModal: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Upload progress indicator (#534) */}
+        {uploadProgress !== null && (
+          <div className="px-4 py-2 border-t space-y-1" style={{ borderColor: 'var(--od-border)', backgroundColor: 'var(--od-bg-elevated)' }}>
+            <div className="flex items-center justify-between text-[11px]" style={{ color: 'var(--od-text-secondary)' }}>
+              <span>{t.uploadingMedia}</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--od-border)' }}>
+              <div
+                className="h-full rounded-full transition-all duration-200"
+                style={{ width: `${uploadProgress}%`, backgroundColor: 'var(--od-accent)' }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Footer Toolbar */}
         <div

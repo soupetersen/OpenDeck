@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, matchesColumnFilters, tokenizeTweetText } from '../src/utils/format';
+import {
+  buildTweetShareUrl,
+  formatCount,
+  matchesColumnFilters,
+  matchesGlobalMutes,
+  tokenizeTweetText,
+} from '../src/utils/format';
+import { compareSemver } from '../src/api/updater';
 import { DEFAULT_COLUMN_FILTERS } from '../src/types/deck';
 import type { Tweet } from '../src/types/twitter';
 
@@ -53,6 +60,48 @@ describe('Tweet Filtering & Formatting', () => {
         { ...DEFAULT_COLUMN_FILTERS, hideRetweets: true }
       )
     ).toBe(false);
+  });
+
+  it('filters global muted words and users across tweets and quote tweets', () => {
+    expect(matchesGlobalMutes(baseTweet, ['spoiler'], [])).toBe(true);
+    expect(matchesGlobalMutes(baseTweet, ['opendeck'], [])).toBe(false);
+    expect(matchesGlobalMutes(baseTweet, [], ['@tester'])).toBe(false);
+
+    const quoteWithMutedUser: Tweet = {
+      ...baseTweet,
+      quotedTweet: {
+        ...baseTweet,
+        id: 'q1',
+        text: 'Secret spoiler inside quote',
+        user: { ...baseTweet.user, screenName: 'spammer', muting: false },
+      },
+    };
+    expect(matchesGlobalMutes(quoteWithMutedUser, ['spoiler'], [])).toBe(false);
+    expect(matchesGlobalMutes(quoteWithMutedUser, [], ['spammer'])).toBe(false);
+    expect(
+      matchesGlobalMutes(
+        {
+          ...baseTweet,
+          quotedTweet: { ...baseTweet, user: { ...baseTweet.user, muting: true } },
+        },
+        [],
+        []
+      )
+    ).toBe(false);
+  });
+
+  it('builds share URLs with configurable domains (x.com, fixupx, fxtwitter, vxtwitter)', () => {
+    expect(buildTweetShareUrl('@soupetersen', '12345', 'x.com')).toBe('https://x.com/soupetersen/status/12345');
+    expect(buildTweetShareUrl('soupetersen', '12345', 'fixupx.com')).toBe('https://fixupx.com/soupetersen/status/12345');
+    expect(buildTweetShareUrl('soupetersen', '12345', 'fxtwitter.com')).toBe('https://fxtwitter.com/soupetersen/status/12345');
+    expect(buildTweetShareUrl('soupetersen', '12345', 'vxtwitter.com')).toBe('https://vxtwitter.com/soupetersen/status/12345');
+  });
+
+  it('compares semver versions accurately for update checks', () => {
+    expect(compareSemver('1.1.0', '1.0.0')).toBeGreaterThan(0);
+    expect(compareSemver('v1.2.3', '1.2.3')).toBe(0);
+    expect(compareSemver('1.0.9', '1.1.0')).toBeLessThan(0);
+    expect(compareSemver('2.0.0', '1.9.9')).toBeGreaterThan(0);
   });
 
   it('tokenizes mentions, hashtags, cashtags and expanded URLs', () => {

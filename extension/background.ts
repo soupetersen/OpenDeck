@@ -46,5 +46,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 
+  if (request?.action === 'reloadExtension') {
+    chrome.runtime.reload();
+    return false;
+  }
+
   return false;
 });

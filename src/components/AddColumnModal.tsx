@@ -11,6 +11,7 @@ import {
   Search,
   Sparkles,
   User as UserIcon,
+  Users,
   X,
 } from 'lucide-react';
 import { useDeckStore } from '../store/useDeckStore';
@@ -20,7 +21,7 @@ import type { SearchProduct } from '../types/deck';
 import type { TwitterList } from '../types/twitter';
 import { getStrings } from '../i18n/strings';
 
-type Tab = 'quick' | 'search' | 'user' | 'lists' | 'topics';
+type Tab = 'quick' | 'search' | 'user' | 'lists' | 'topics' | 'community';
 
 export const AddColumnModal: React.FC = () => {
   const open = useDeckStore((s) => s.addColumnOpen);
@@ -36,6 +37,8 @@ export const AddColumnModal: React.FC = () => {
   const [searchProduct, setSearchProduct] = useState<SearchProduct>('Latest');
   const [username, setUsername] = useState('');
   const [topicFilter, setTopicFilter] = useState('');
+  const [communityInput, setCommunityInput] = useState('');
+  const [communityTitle, setCommunityTitle] = useState('');
   const [lists, setLists] = useState<TwitterList[]>([]);
   const [loadingLists, setLoadingLists] = useState(false);
 
@@ -140,6 +143,7 @@ export const AddColumnModal: React.FC = () => {
               ['search', t.colSearch],
               ['user', t.colUser],
               ['lists', 'Listas'],
+              ['community', t.colCommunity],
               ['topics', 'Tópicos (For You)'],
             ] as [Tab, string][]
           ).map(([id, label]) => (
@@ -356,6 +360,67 @@ export const AddColumnModal: React.FC = () => {
                 ))
               )}
             </div>
+          )}
+
+          {tab === 'community' && (
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const raw = communityInput.trim();
+                if (!raw) return;
+                const match = raw.match(/communities\/(\d+)/i);
+                const commId = match ? match[1] : raw.replace(/\D/g, '') || raw;
+                const title = communityTitle.trim() || `Comunidade ${commId}`;
+                handleAddAndClose(
+                  () =>
+                    addColumn({
+                      type: 'community',
+                      title,
+                      communityId: commId,
+                      communityName: title,
+                    }),
+                  title
+                );
+              }}
+            >
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
+                  URL ou ID da Comunidade do X
+                </label>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl border" style={{ borderColor: 'var(--od-border-strong)' }}>
+                  <Users className="w-4 h-4" style={{ color: 'var(--od-text-muted)' }} />
+                  <input
+                    autoFocus
+                    value={communityInput}
+                    onChange={(e) => setCommunityInput(e.target.value)}
+                    placeholder="https://x.com/i/communities/1493446837214187523 ou ID"
+                    className="flex-1 bg-transparent outline-none text-sm"
+                    style={{ color: 'var(--od-text)' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
+                  Nome da coluna (opcional)
+                </label>
+                <input
+                  value={communityTitle}
+                  onChange={(e) => setCommunityTitle(e.target.value)}
+                  placeholder="Ex.: Frontend Brasil"
+                  className="w-full px-3 py-2 rounded-xl border bg-transparent outline-none text-sm"
+                  style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!communityInput.trim()}
+                className="w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
+                style={{ backgroundColor: 'var(--od-accent)' }}
+              >
+                Adicionar Coluna de Comunidade
+              </button>
+            </form>
           )}
 
           {tab === 'topics' && (

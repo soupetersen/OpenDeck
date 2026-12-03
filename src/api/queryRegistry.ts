@@ -20,7 +20,11 @@ export type GraphQLOperation =
   | 'UnfavoriteTweet'
   | 'CreateBookmark'
   | 'DeleteBookmark'
-  | 'ListsManagementPageTimeline';
+  | 'ListsManagementPageTimeline'
+  | 'CommunityTweetsTimeline'
+  | 'ListMembers'
+  | 'ListAddMember'
+  | 'ListRemoveMember';
 
 const CACHE_KEY = 'opendeck_gql_query_ids_v1';
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12h
@@ -46,6 +50,10 @@ export const FALLBACK_QUERY_IDS: Record<GraphQLOperation, string> = {
   CreateBookmark: 'aoDbu3RHznuiSkQ9aNM67Q',
   DeleteBookmark: 'Wlmlj2-xzyS1GN3a6cj-mQ',
   ListsManagementPageTimeline: '471706923139047424',
+  CommunityTweetsTimeline: 'p37085q08v-7V3v8V8k7Xw',
+  ListMembers: 'v9t1b2j4q8w5e6r7t8y9u0',
+  ListAddMember: 'lL11pL-GRg-AKo_a2rmYjg',
+  ListRemoveMember: 'rR11pL-GRg-AKo_a2rmYjg',
 };
 
 export const TIMELINE_FEATURES: Record<string, boolean> = {

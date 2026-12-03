@@ -7,6 +7,7 @@ import {
   ArrowUp,
   AtSign,
   Bell,
+  BellRing,
   Bookmark,
   Compass,
   Copy,
@@ -24,13 +25,16 @@ import {
   Sparkles,
   Trash2,
   User as UserIcon,
+  Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import type { ColumnConfig, SearchProduct } from '../types/deck';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { useColumnFeed } from '../hooks/useColumnFeed';
-import { formatCount, hasActiveFilters, matchesColumnFilters } from '../utils/format';
+import { formatCount, hasActiveFilters, matchesColumnFilters, matchesGlobalMutes } from '../utils/format';
+import { playNotificationSound, requestDesktopNotificationPermission } from '../utils/alerts';
 import { getStrings } from '../i18n/strings';
 import { TweetCard } from './TweetCard';
 import { NotificationCard } from './NotificationCard';
@@ -58,6 +62,8 @@ export function getColumnIcon(type: ColumnConfig['type']) {
       return <Hash className={cls} />;
     case 'explore':
       return <Compass className={cls} />;
+    case 'community':
+      return <Users className={cls} />;
   }
 }
 
@@ -75,6 +81,8 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const removeColumn = useDeckStore((s) => s.removeColumn);
   const duplicateColumn = useDeckStore((s) => s.duplicateColumn);
   const addColumn = useDeckStore((s) => s.addColumn);
+  const openListMembers = useDeckStore((s) => s.openListMembers);
+  const pushToast = useDeckStore((s) => s.pushToast);
   const flushPendingTweets = useTimelineStore((s) => s.flushPendingTweets);
   const t = getStrings(settings.language);
 
@@ -93,8 +101,12 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const { data, fetchLatest, loadMore } = useColumnFeed(column, isScrolledDownRef);
 
   const filteredTweets = useMemo(() => {
-    return data.tweets.filter((tw) => matchesColumnFilters(tw, column.filters));
-  }, [data.tweets, column.filters]);
+    const globalWords = settings.globalMutedWords ?? [];
+    const globalUsers = settings.globalMutedUsers ?? [];
+    return data.tweets.filter(
+      (tw) => matchesColumnFilters(tw, column.filters) && matchesGlobalMutes(tw, globalWords, globalUsers)
+    );
+  }, [data.tweets, column.filters, settings.globalMutedWords, settings.globalMutedUsers]);
 
   const filtersActive = hasActiveFilters(column.filters);
 
@@ -386,6 +398,70 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Per-column Alerts & List Member Manager (#221, #381, #548, #533) */}
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t" style={{ borderColor: 'var(--od-border)' }}>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !column.soundAlert;
+                updateColumn(column.id, { soundAlert: next });
+                if (next) playNotificationSound(settings.soundPreset);
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer"
+              style={{
+                borderColor: column.soundAlert ? 'var(--od-accent)' : 'var(--od-border)',
+                backgroundColor: column.soundAlert ? 'var(--od-bg-active)' : 'transparent',
+                color: column.soundAlert ? 'var(--od-accent)' : 'var(--od-text-secondary)',
+              }}
+            >
+              <Volume2 className="w-3.5 h-3.5" />
+              {t.soundAlert}
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (column.desktopNotify) {
+                  updateColumn(column.id, { desktopNotify: false });
+                  return;
+                }
+                const granted = await requestDesktopNotificationPermission();
+                if (granted) {
+                  updateColumn(column.id, { desktopNotify: true });
+                  pushToast('Notificações desktop ativadas para esta coluna', 'success');
+                } else {
+                  pushToast('Permissão de notificação negada no navegador', 'error');
+                }
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer"
+              style={{
+                borderColor: column.desktopNotify ? 'var(--od-accent)' : 'var(--od-border)',
+                backgroundColor: column.desktopNotify ? 'var(--od-bg-active)' : 'transparent',
+                color: column.desktopNotify ? 'var(--od-accent)' : 'var(--od-text-secondary)',
+              }}
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              {t.desktopNotify}
+            </button>
+
+            {column.type === 'list' && column.listId && (
+              <button
+                type="button"
+                onClick={() =>
+                  openListMembers({
+                    listId: column.listId!,
+                    listName: column.listName || column.title,
+                  })
+                }
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer hover:bg-white/5"
+                style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
+              >
+                <Users className="w-3.5 h-3.5" style={{ color: 'var(--od-accent)' }} />
+                {t.listMembers}
+              </button>
+            )}
           </div>
 
           {/* Column Footer Actions */}

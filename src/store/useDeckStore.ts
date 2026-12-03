@@ -8,7 +8,7 @@ import {
   type DraftTweet,
   type OpenDeckExportState,
 } from '../types/deck';
-import type { MediaItem, Tweet, User } from '../types/twitter';
+import type { MediaItem, Tweet, TweetArticle, UpdateCheckInfo, User } from '../types/twitter';
 
 const STORAGE_KEY = 'opendeck_state_v1';
 
@@ -22,6 +22,11 @@ export interface ComposerContext {
 export interface LightboxState {
   items: MediaItem[];
   index: number;
+}
+
+export interface ListMembersModalState {
+  listId: string;
+  listName: string;
 }
 
 export interface ToastItem {
@@ -132,6 +137,9 @@ interface DeckStoreState {
   shortcutsOpen: boolean;
   activeThreadTweet: Tweet | null;
   activeProfileUser: User | null;
+  activeArticle: TweetArticle | null;
+  activeListMembers: ListMembersModalState | null;
+  updateInfo: UpdateCheckInfo | null;
   lightbox: LightboxState | null;
   toasts: ToastItem[];
   refreshSignal: number;
@@ -148,6 +156,8 @@ interface DeckStoreState {
   replaceColumns: (columns: ColumnConfig[]) => void;
 
   updateSettings: (patch: Partial<DeckSettings>) => void;
+  muteUserGlobally: (screenName: string) => void;
+  unmuteUserGlobally: (screenName: string) => void;
   saveDraft: (items: string[]) => void;
   deleteDraft: (id: string) => void;
   exportState: () => OpenDeckExportState;
@@ -159,6 +169,9 @@ interface DeckStoreState {
   setShortcutsOpen: (open: boolean) => void;
   openThread: (tweet: Tweet | null) => void;
   openProfile: (user: User | null) => void;
+  openArticle: (article: TweetArticle | null) => void;
+  openListMembers: (info: ListMembersModalState | null) => void;
+  setUpdateInfo: (info: UpdateCheckInfo | null) => void;
   openLightbox: (items: MediaItem[], index: number) => void;
   closeLightbox: () => void;
   pushToast: (message: string, variant?: ToastItem['variant']) => void;
@@ -185,6 +198,9 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     shortcutsOpen: false,
     activeThreadTweet: null,
     activeProfileUser: null,
+    activeArticle: null,
+    activeListMembers: null,
+    updateInfo: null,
     lightbox: null,
     toasts: [],
     refreshSignal: 0,
@@ -211,6 +227,10 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
         username: partial.username,
         topicId: partial.topicId,
         topicName: partial.topicName,
+        communityId: partial.communityId,
+        communityName: partial.communityName,
+        soundAlert: partial.soundAlert ?? false,
+        desktopNotify: partial.desktopNotify ?? false,
       };
       set({ columns: [...s.columns, col] });
       persist();
@@ -295,6 +315,33 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
       persist();
     },
 
+    muteUserGlobally: (screenName) => {
+      const clean = screenName.trim().replace(/^@/, '').toLowerCase();
+      if (!clean) return;
+      set((s) => {
+        const existing = s.settings.globalMutedUsers ?? [];
+        if (existing.some((u) => u.toLowerCase() === clean)) return s;
+        return {
+          settings: {
+            ...s.settings,
+            globalMutedUsers: [...existing, clean],
+          },
+        };
+      });
+      persist();
+    },
+
+    unmuteUserGlobally: (screenName) => {
+      const clean = screenName.trim().replace(/^@/, '').toLowerCase();
+      set((s) => ({
+        settings: {
+          ...s.settings,
+          globalMutedUsers: (s.settings.globalMutedUsers ?? []).filter((u) => u.toLowerCase() !== clean),
+        },
+      }));
+      persist();
+    },
+
     saveDraft: (items) => {
       const clean = items.map((x) => x.trim()).filter(Boolean);
       if (clean.length === 0) return;
@@ -330,6 +377,9 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
     openThread: (tweet) => set({ activeThreadTweet: tweet }),
     openProfile: (user) => set({ activeProfileUser: user }),
+    openArticle: (article) => set({ activeArticle: article }),
+    openListMembers: (info) => set({ activeListMembers: info }),
+    setUpdateInfo: (info) => set({ updateInfo: info }),
     openLightbox: (items, index) => set({ lightbox: { items, index } }),
     closeLightbox: () => set({ lightbox: null }),
 

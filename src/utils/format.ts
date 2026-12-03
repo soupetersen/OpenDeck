@@ -1,5 +1,10 @@
-import type { ColumnFilters, Language } from '../types/deck';
+import type { ColumnFilters, Language, LinkCopyDomain } from '../types/deck';
 import type { Tweet } from '../types/twitter';
+
+export function buildTweetShareUrl(screenName: string, tweetId: string, domain: LinkCopyDomain = 'x.com'): string {
+  const cleanHandle = screenName.replace(/^@/, '') || 'i';
+  return `https://${domain}/${cleanHandle}/status/${tweetId}`;
+}
 
 export function formatCount(n: number | undefined): string {
   if (!n || n <= 0) return '';
@@ -52,12 +57,56 @@ export function matchesColumnFilters(tweet: Tweet, filters: ColumnFilters): bool
   if (filters.minLikes > 0 && tweet.likeCount < filters.minLikes) return false;
 
   if (filters.mutedWords.length > 0) {
-    const haystack = `${tweet.text} ${tweet.user.name} ${tweet.user.screenName} ${tweet.quotedTweet?.text ?? ''}`.toLowerCase();
+    const haystack = `${tweet.text} ${tweet.user.name} ${tweet.user.screenName} ${tweet.quotedTweet?.text ?? ''} ${tweet.quotedTweet?.user.screenName ?? ''}`.toLowerCase();
     for (const rawWord of filters.mutedWords) {
       const word = rawWord.trim().toLowerCase();
       if (word && haystack.includes(word)) return false;
     }
   }
+  return true;
+}
+
+/**
+ * Global mute filter (fixes OldTweetDeck #131, #197, #387, #427):
+ * Filters muted/blocked users and words across main tweets, retweets, replies, AND quote tweets.
+ */
+export function matchesGlobalMutes(
+  tweet: Tweet,
+  globalMutedWords: string[],
+  globalMutedUsers: string[]
+): boolean {
+  // Respect native X mute/block flags even inside quote tweets
+  if (tweet.user.muting || tweet.user.blocking) return false;
+  if (tweet.quotedTweet?.user.muting || tweet.quotedTweet?.user.blocking) return false;
+
+  if (globalMutedUsers.length > 0) {
+    const mutedSet = new Set(
+      globalMutedUsers
+        .map((u) => u.trim().replace(/^@/, '').toLowerCase())
+        .filter(Boolean)
+    );
+    const handles = [
+      tweet.user.screenName,
+      tweet.retweetedBy?.screenName,
+      tweet.quotedTweet?.user.screenName,
+      tweet.inReplyToScreenName,
+    ]
+      .filter((h): h is string => Boolean(h))
+      .map((h) => h.toLowerCase());
+
+    for (const h of handles) {
+      if (mutedSet.has(h)) return false;
+    }
+  }
+
+  if (globalMutedWords.length > 0) {
+    const haystack = `${tweet.text} ${tweet.user.name} ${tweet.user.screenName} ${tweet.quotedTweet?.text ?? ''} ${tweet.quotedTweet?.user.name ?? ''} ${tweet.article?.title ?? ''}`.toLowerCase();
+    for (const rawWord of globalMutedWords) {
+      const word = rawWord.trim().toLowerCase();
+      if (word && haystack.includes(word)) return false;
+    }
+  }
+
   return true;
 }
 

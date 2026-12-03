@@ -63,6 +63,37 @@ export interface TweetCard {
   imageUrl?: string;
 }
 
+export interface PollChoice {
+  index: number; // 1-based (X API uses 1..4)
+  label: string;
+  votes: number;
+}
+
+export interface TweetPoll {
+  cardUri: string;
+  cardName: string;
+  choices: PollChoice[];
+  totalVotes: number;
+  endsAt?: string;
+  isFinal: boolean;
+  selectedChoice?: number;
+}
+
+export interface TweetArticle {
+  id: string;
+  title: string;
+  previewText?: string;
+  coverImageUrl?: string;
+  paragraphs?: string[];
+  url: string;
+}
+
+export interface TweetCommunity {
+  id: string;
+  name: string;
+  memberCount?: number;
+}
+
 export interface CommunityNote {
   title: string;
   text: string;
@@ -77,6 +108,9 @@ export interface Tweet {
   media: MediaItem[];
   entities: TweetEntities;
   card?: TweetCard;
+  poll?: TweetPoll;
+  article?: TweetArticle;
+  community?: TweetCommunity;
   communityNote?: CommunityNote;
   retweetedBy?: User;
   retweetedStatusId?: string;
@@ -95,6 +129,7 @@ export interface Tweet {
   lang?: string;
   source?: string;
   isNoteTweet?: boolean;
+  isEdited?: boolean;
   possiblySensitive?: boolean;
   limitedReplyText?: string;
 }
@@ -163,4 +198,13 @@ export interface SolverDiagnostics {
   mode?: 'vite' | 'webpack' | 'mock';
   error?: string;
   solvedCount: number;
+}
+
+export interface UpdateCheckInfo {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseUrl: string;
+  releaseNotes?: string;
+  checkedAt: number;
 }

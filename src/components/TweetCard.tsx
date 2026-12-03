@@ -1,20 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
+  BarChart2,
   Bookmark,
+  Check,
   ExternalLink,
+  FileText,
   Heart,
   Info,
   Languages,
   Link2,
   MessageCircle,
   MoreHorizontal,
+  Pencil,
   Quote,
   Repeat2,
+  Search,
   Trash2,
+  Users,
+  VolumeX,
 } from 'lucide-react';
 import type { Tweet } from '../types/twitter';
-import { formatCount, formatTimestamp, tokenizeTweetText } from '../utils/format';
+import { buildTweetShareUrl, formatCount, formatTimestamp, tokenizeTweetText } from '../utils/format';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { xClient } from '../api/xClient';
@@ -28,25 +35,72 @@ interface TweetCardProps {
   onClickTweet?: (tweet: Tweet) => void;
 }
 
+const COLLAPSE_CHAR_LIMIT = 320;
+const COLLAPSE_LINE_LIMIT = 6;
+
 export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, isFocal = false, onClickTweet }) => {
   const settings = useDeckStore((s) => s.settings);
   const currentUser = useDeckStore((s) => s.currentUser);
   const openComposer = useDeckStore((s) => s.openComposer);
   const openThread = useDeckStore((s) => s.openThread);
   const openProfile = useDeckStore((s) => s.openProfile);
+  const openArticle = useDeckStore((s) => s.openArticle);
   const addColumn = useDeckStore((s) => s.addColumn);
+  const muteUserGlobally = useDeckStore((s) => s.muteUserGlobally);
   const pushToast = useDeckStore((s) => s.pushToast);
   const mutateTweetGlobally = useTimelineStore((s) => s.mutateTweetGlobally);
   const removeTweetGlobally = useTimelineStore((s) => s.removeTweetGlobally);
   const t = getStrings(settings.language);
 
+  const cardRef = useRef<HTMLElement | null>(null);
+  const autoTranslatedRef = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [expanded, setExpanded] = useState(isFocal);
+  const [votingChoice, setVotingChoice] = useState<number | null>(null);
   const [translation, setTranslation] = useState<{ text: string; lang: string } | null>(null);
   const [translating, setTranslating] = useState(false);
 
   const targetId = tweet.retweetedStatusId ?? tweet.id;
   const tweetUrl = `https://x.com/${tweet.user.screenName}/status/${targetId}`;
+  const shareUrl = buildTweetShareUrl(tweet.user.screenName, targetId, settings.linkCopyDomain);
   const isOwn = currentUser?.id === tweet.user.id;
+
+  const uiLangPrefix = settings.language === 'pt-BR' ? 'pt' : 'en';
+  const isForeign =
+    Boolean(tweet.lang) &&
+    tweet.lang !== 'und' &&
+    tweet.lang !== 'zxx' &&
+    tweet.lang !== 'qme' &&
+    !tweet.lang!.toLowerCase().startsWith(uiLangPrefix);
+
+  // Viewport auto-translation (#542)
+  useEffect(() => {
+    if (!settings.autoTranslate || !isForeign || !tweet.text || autoTranslatedRef.current) return;
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          if (autoTranslatedRef.current) return;
+          autoTranslatedRef.current = true;
+          setTranslating(true);
+          xClient
+            .translateTweet(targetId)
+            .then((res) => {
+              if (res.text) setTranslation({ text: res.text, lang: res.sourceLang });
+            })
+            .catch(() => {})
+            .finally(() => setTranslating(false));
+        }
+      },
+      { rootMargin: '120px' }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [settings.autoTranslate, isForeign, tweet.text, targetId]);
 
   const padClass =
     compact || settings.density === 'compact'
@@ -54,6 +108,11 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
       : settings.density === 'spacious'
         ? 'px-4 py-4'
         : 'px-3.5 py-3';
+
+  const isLongPost =
+    !isFocal &&
+    settings.collapseLongTweets &&
+    (tweet.text.length > COLLAPSE_CHAR_LIMIT || tweet.text.split('\n').length > COLLAPSE_LINE_LIMIT);
 
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -100,13 +159,49 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   const handleBookmark = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextBm = !tweet.bookmarked;
-    mutateTweetGlobally(targetId, (item) => ({ ...item, bookmarked: nextBm }));
+    mutateTweetGlobally(targetId, (item) => ({
+      ...item,
+      bookmarked: nextBm,
+      bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? 1 : -1)) : undefined,
+    }));
     try {
       if (nextBm) await xClient.bookmarkTweet(targetId);
       else await xClient.unbookmarkTweet(targetId);
     } catch {
-      mutateTweetGlobally(targetId, (item) => ({ ...item, bookmarked: !nextBm }));
+      mutateTweetGlobally(targetId, (item) => ({
+        ...item,
+        bookmarked: !nextBm,
+        bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? -1 : 1)) : undefined,
+      }));
       pushToast('Falha ao salvar item', 'error');
+    }
+  };
+
+  const handleVotePoll = async (choiceIndex: number) => {
+    if (!tweet.poll || tweet.poll.isFinal || tweet.poll.selectedChoice != null || votingChoice != null) return;
+    setVotingChoice(choiceIndex);
+    try {
+      await xClient.votePoll(targetId, tweet.poll.cardUri, tweet.poll.cardName, choiceIndex);
+      mutateTweetGlobally(targetId, (item) => {
+        if (!item.poll) return item;
+        const choices = item.poll.choices.map((c) =>
+          c.index === choiceIndex ? { ...c, votes: c.votes + 1 } : c
+        );
+        return {
+          ...item,
+          poll: {
+            ...item.poll,
+            choices,
+            totalVotes: choices.reduce((sum, c) => sum + c.votes, 0),
+            selectedChoice: choiceIndex,
+          },
+        };
+      });
+      pushToast(t.pollVoted, 'success');
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Erro ao votar na enquete', 'error');
+    } finally {
+      setVotingChoice(null);
     }
   };
 
@@ -139,9 +234,11 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   };
 
   const segments = tokenizeTweetText(tweet);
+  const showPollResults = Boolean(tweet.poll && (tweet.poll.isFinal || tweet.poll.selectedChoice != null));
 
   return (
     <article
+      ref={cardRef}
       className={`relative border-b transition-colors cursor-pointer select-text ${padClass}`}
       style={{
         borderColor: 'var(--od-border)',
@@ -155,6 +252,32 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
       }}
       onClick={() => (onClickTweet ? onClickTweet(tweet) : openThread(tweet))}
     >
+      {/* Community badge */}
+      {tweet.community && (
+        <div
+          className="flex items-center gap-1.5 text-[11px] font-medium mb-1 ml-7"
+          style={{ color: 'var(--od-accent)' }}
+        >
+          <Users className="w-3 h-3 shrink-0" />
+          <button
+            type="button"
+            className="hover:underline cursor-pointer truncate"
+            onClick={(e) => {
+              e.stopPropagation();
+              addColumn({
+                type: 'community',
+                title: tweet.community!.name,
+                communityId: tweet.community!.id,
+                communityName: tweet.community!.name,
+              });
+              pushToast(`Coluna "${tweet.community!.name}" adicionada`, 'info');
+            }}
+          >
+            {tweet.community.name}
+          </button>
+        </div>
+      )}
+
       {/* Retweet indicator */}
       {tweet.retweetedBy && (
         <div
@@ -232,6 +355,15 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               >
                 {formatTimestamp(tweet.createdAt, settings.relativeTimestamps, settings.language)}
               </a>
+              {tweet.isEdited && (
+                <span
+                  className="inline-flex items-center gap-0.5 text-[10px] px-1 py-0.5 rounded shrink-0"
+                  style={{ color: 'var(--od-text-muted)', backgroundColor: 'var(--od-bg-elevated)' }}
+                  title={t.edited}
+                >
+                  <Pencil className="w-2.5 h-2.5" />
+                </span>
+              )}
             </div>
 
             {/* Overflow menu */}
@@ -246,7 +378,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               </button>
               {menuOpen && (
                 <div
-                  className="absolute right-0 top-7 z-30 w-48 rounded-xl border shadow-xl py-1 text-xs"
+                  className="absolute right-0 top-7 z-30 w-52 rounded-xl border shadow-xl py-1 text-xs"
                   style={{
                     backgroundColor: 'var(--od-bg-elevated)',
                     borderColor: 'var(--od-border-strong)',
@@ -257,8 +389,8 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                     type="button"
                     className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
                     onClick={() => {
-                      navigator.clipboard?.writeText(tweetUrl);
-                      pushToast(t.copied, 'success');
+                      navigator.clipboard?.writeText(shareUrl);
+                      pushToast(`${t.copied} (${settings.linkCopyDomain})`, 'success');
                       setMenuOpen(false);
                     }}
                   >
@@ -278,6 +410,23 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                   <button
                     type="button"
                     className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      addColumn({
+                        type: 'search',
+                        title: `Citações · @${tweet.user.screenName}`,
+                        searchQuery: `quoted_tweet_id:${targetId}`,
+                        searchProduct: 'Latest',
+                      });
+                      pushToast('Coluna de citações adicionada', 'info');
+                    }}
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    {t.viewQuotes}
+                  </button>
+                  <button
+                    type="button"
+                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
                     onClick={(e) => {
                       setMenuOpen(false);
                       void handleTranslate(e);
@@ -286,6 +435,24 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                     <Languages className="w-3.5 h-3.5" />
                     {translation ? t.showOriginal : t.translate}
                   </button>
+                  {!isOwn && (
+                    <button
+                      type="button"
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+                      style={{ color: '#f59e0b' }}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        muteUserGlobally(tweet.user.screenName);
+                        pushToast(`@${tweet.user.screenName} ${t.userMuted}`, 'info');
+                      }}
+                    >
+                      <VolumeX className="w-3.5 h-3.5" />
+                      <span className="truncate">
+                        {t.muteUser}
+                        {tweet.user.screenName}
+                      </span>
+                    </button>
+                  )}
                   {isOwn && (
                     <button
                       type="button"
@@ -309,72 +476,90 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
             </div>
           )}
 
-          {/* Post text */}
+          {/* Post text (with collapsible Note Tweet support #497) */}
           {tweet.text && (
-            <p className="od-tweet-text mt-0.5" style={{ color: 'var(--od-text)' }}>
-              {segments.map((seg, i) => {
-                if (seg.type === 'url') {
-                  return (
-                    <a
-                      key={i}
-                      href={seg.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="hover:underline"
-                      style={{ color: 'var(--od-accent)' }}
-                    >
-                      {seg.display}
-                    </a>
-                  );
-                }
-                if (seg.type === 'mention') {
-                  const handle = seg.value.slice(1);
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addColumn({
-                          type: 'user',
-                          title: `@${handle}`,
-                          username: handle,
-                        });
-                        pushToast(`Coluna @${handle} adicionada`, 'info');
-                      }}
-                      className="hover:underline cursor-pointer"
-                      style={{ color: 'var(--od-accent)' }}
-                    >
-                      {seg.value}
-                    </button>
-                  );
-                }
-                if (seg.type === 'hashtag' || seg.type === 'cashtag') {
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addColumn({
-                          type: 'search',
-                          title: seg.value,
-                          searchQuery: seg.value,
-                          searchProduct: 'Latest',
-                        });
-                        pushToast(`Coluna de busca "${seg.value}" adicionada`, 'info');
-                      }}
-                      className="hover:underline cursor-pointer"
-                      style={{ color: 'var(--od-accent)' }}
-                    >
-                      {seg.value}
-                    </button>
-                  );
-                }
-                return <React.Fragment key={i}>{seg.value}</React.Fragment>;
-              })}
-            </p>
+            <div>
+              <p
+                className={`od-tweet-text mt-0.5 ${isLongPost && !expanded ? 'line-clamp-6' : ''}`}
+                style={{ color: 'var(--od-text)' }}
+              >
+                {segments.map((seg, i) => {
+                  if (seg.type === 'url') {
+                    return (
+                      <a
+                        key={i}
+                        href={seg.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:underline"
+                        style={{ color: 'var(--od-accent)' }}
+                      >
+                        {seg.display}
+                      </a>
+                    );
+                  }
+                  if (seg.type === 'mention') {
+                    const handle = seg.value.slice(1);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addColumn({
+                            type: 'user',
+                            title: `@${handle}`,
+                            username: handle,
+                          });
+                          pushToast(`Coluna @${handle} adicionada`, 'info');
+                        }}
+                        className="hover:underline cursor-pointer"
+                        style={{ color: 'var(--od-accent)' }}
+                      >
+                        {seg.value}
+                      </button>
+                    );
+                  }
+                  if (seg.type === 'hashtag' || seg.type === 'cashtag') {
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addColumn({
+                            type: 'search',
+                            title: seg.value,
+                            searchQuery: seg.value,
+                            searchProduct: 'Latest',
+                          });
+                          pushToast(`Coluna de busca "${seg.value}" adicionada`, 'info');
+                        }}
+                        className="hover:underline cursor-pointer"
+                        style={{ color: 'var(--od-accent)' }}
+                      >
+                        {seg.value}
+                      </button>
+                    );
+                  }
+                  return <React.Fragment key={i}>{seg.value}</React.Fragment>;
+                })}
+              </p>
+              {isLongPost && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExpanded((v) => !v);
+                  }}
+                  className="mt-1 text-xs font-medium hover:underline cursor-pointer"
+                  style={{ color: 'var(--od-accent)' }}
+                >
+                  {expanded ? t.showLess : t.showMore}
+                </button>
+              )}
+            </div>
           )}
 
           {/* Translation block */}
@@ -411,11 +596,109 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
             </div>
           )}
 
+          {/* Interactive Poll */}
+          {tweet.poll && (
+            <div
+              className="mt-2.5 space-y-1.5 rounded-xl border p-2.5"
+              style={{ borderColor: 'var(--od-border)', backgroundColor: 'var(--od-bg-elevated)' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {tweet.poll.choices.map((choice) => {
+                const total = Math.max(1, tweet.poll!.totalVotes);
+                const pct = Math.round((choice.votes / total) * 100);
+                const isSelected = tweet.poll!.selectedChoice === choice.index;
+
+                if (showPollResults) {
+                  return (
+                    <div
+                      key={choice.index}
+                      className="relative overflow-hidden rounded-lg border px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                      style={{ borderColor: isSelected ? 'var(--od-accent)' : 'var(--od-border)' }}
+                    >
+                      <div
+                        className="absolute inset-y-0 left-0 transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: isSelected ? 'rgba(14, 165, 233, 0.25)' : 'rgba(148, 163, 184, 0.14)',
+                        }}
+                      />
+                      <span className="relative z-10 flex items-center gap-1.5 font-medium" style={{ color: 'var(--od-text)' }}>
+                        {isSelected && <Check className="w-3.5 h-3.5" style={{ color: 'var(--od-accent)' }} />}
+                        {choice.label}
+                      </span>
+                      <span className="relative z-10 font-semibold tabular-nums" style={{ color: 'var(--od-text)' }}>
+                        {pct}%
+                      </span>
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={choice.index}
+                    type="button"
+                    disabled={votingChoice != null}
+                    onClick={() => void handleVotePoll(choice.index)}
+                    className="w-full rounded-lg border px-3 py-1.5 text-xs font-medium text-center transition-colors hover:bg-sky-500/10 cursor-pointer disabled:opacity-60"
+                    style={{ borderColor: 'var(--od-accent)', color: 'var(--od-accent)' }}
+                  >
+                    {choice.label}
+                  </button>
+                );
+              })}
+
+              <div className="flex items-center justify-between pt-1 text-[11px]" style={{ color: 'var(--od-text-muted)' }}>
+                <span>{t.pollVotes(tweet.poll.totalVotes)}</span>
+                {tweet.poll.isFinal && <span>{t.pollFinal}</span>}
+              </div>
+            </div>
+          )}
+
+          {/* X Article Card */}
+          {tweet.article && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                openArticle(tweet.article!);
+              }}
+              className="mt-2.5 w-full text-left rounded-xl border overflow-hidden hover:opacity-95 transition-opacity cursor-pointer"
+              style={{ borderColor: 'var(--od-border)', backgroundColor: 'var(--od-bg-elevated)' }}
+            >
+              {tweet.article.coverImageUrl && (
+                <img
+                  src={tweet.article.coverImageUrl}
+                  alt={tweet.article.title}
+                  loading="lazy"
+                  className="w-full max-h-44 object-cover border-b"
+                  style={{ borderColor: 'var(--od-border)' }}
+                />
+              )}
+              <div className="p-3">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--od-accent)' }}>
+                  <FileText className="w-3.5 h-3.5" />
+                  {t.articleBadge}
+                </div>
+                <div className="text-sm font-bold mt-1 leading-snug" style={{ color: 'var(--od-text)' }}>
+                  {tweet.article.title}
+                </div>
+                {tweet.article.previewText && (
+                  <div className="text-xs line-clamp-2 mt-1" style={{ color: 'var(--od-text-secondary)' }}>
+                    {tweet.article.previewText}
+                  </div>
+                )}
+                <div className="mt-2 text-xs font-medium" style={{ color: 'var(--od-accent)' }}>
+                  {t.readArticle} →
+                </div>
+              </div>
+            </button>
+          )}
+
           {/* Media */}
           <MediaGrid media={tweet.media} possiblySensitive={tweet.possiblySensitive} />
 
           {/* Link Card */}
-          {tweet.card && tweet.media.length === 0 && (
+          {tweet.card && !tweet.article && !tweet.poll && tweet.media.length === 0 && (
             <a
               href={tweet.card.url}
               target="_blank"
@@ -500,7 +783,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
           )}
 
           {/* Action bar */}
-          <div className="mt-2.5 flex items-center justify-between max-w-[340px]" style={{ color: 'var(--od-text-muted)' }}>
+          <div className="mt-2.5 flex items-center justify-between gap-1 max-w-[390px]" style={{ color: 'var(--od-text-muted)' }}>
             <button
               type="button"
               onClick={(e) => {
@@ -549,6 +832,16 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               <span>{formatCount(tweet.likeCount)}</span>
             </button>
 
+            {settings.showViewsCount && tweet.viewsCount != null && tweet.viewsCount > 0 && (
+              <span
+                className="flex items-center gap-1 text-[11px] py-0.5 px-1 tabular-nums"
+                title={t.views}
+              >
+                <BarChart2 className="w-3.5 h-3.5" />
+                <span>{formatCount(tweet.viewsCount)}</span>
+              </span>
+            )}
+
             <button
               type="button"
               onClick={handleBookmark}
@@ -557,6 +850,9 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               title="Salvar"
             >
               <Bookmark className={`w-3.5 h-3.5 ${tweet.bookmarked ? 'fill-current' : ''}`} />
+              {tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (
+                <span>{formatCount(tweet.bookmarkCount)}</span>
+              )}
             </button>
           </div>
         </div>

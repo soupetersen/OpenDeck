@@ -16,7 +16,12 @@ import { DiagnosticsBanner } from './DiagnosticsBanner';
 import { ShortcutsModal } from './ShortcutsModal';
 import { ArticleModal } from './ArticleModal';
 import { ListMembersModal } from './ListMembersModal';
-import { checkForUpdates } from '../api/updater';
+import { UpdatePrompt } from './UpdatePrompt';
+import {
+  checkForUpdates,
+  getCurrentExtensionVersion,
+  subscribeToStoreUpdateReady,
+} from '../api/updater';
 
 export const App: React.FC = () => {
   const settings = useDeckStore((s) => s.settings);
@@ -31,11 +36,23 @@ export const App: React.FC = () => {
 
   useKeyboardShortcuts();
 
-  // Check GitHub Releases / package.json for extension updates (cached 6h)
+  // Check native store updates + GitHub Releases, and subscribe to live chrome.runtime.onUpdateAvailable pushes
   useEffect(() => {
     void checkForUpdates(false)
       .then((info) => setUpdateInfo(info))
       .catch(() => {});
+
+    return subscribeToStoreUpdateReady((version) => {
+      setUpdateInfo({
+        currentVersion: getCurrentExtensionVersion(),
+        latestVersion: version,
+        hasUpdate: true,
+        readyToApply: true,
+        source: 'store',
+        releaseUrl: 'https://github.com/soupetersen/OpenDeck/releases/latest',
+        checkedAt: Date.now(),
+      });
+    });
   }, [setUpdateInfo]);
 
   // Sync theme & fontSize attributes onto #opendeck-root
@@ -105,6 +122,7 @@ export const App: React.FC = () => {
       <SettingsModal />
       <ShortcutsModal />
       <MediaLightbox />
+      <UpdatePrompt />
 
       {/* Toast Notifications */}
       {toasts.length > 0 && (

@@ -195,7 +195,7 @@ export interface ApiErrorDetail {
 
 export interface SolverDiagnostics {
   state: 'idle' | 'initializing' | 'ready' | 'error' | 'mock';
-  mode?: 'vite' | 'webpack' | 'mock';
+  mode?: 'pure-ts' | 'vite' | 'webpack' | 'mock';
   error?: string;
   solvedCount: number;
 }
@@ -204,6 +204,8 @@ export interface UpdateCheckInfo {
   currentVersion: string;
   latestVersion: string;
   hasUpdate: boolean;
+  readyToApply?: boolean;
+  source?: 'store' | 'github';
   releaseUrl: string;
   releaseNotes?: string;
   checkedAt: number;

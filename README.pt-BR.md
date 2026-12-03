@@ -32,11 +32,12 @@
   - **Atalhos de teclado**: `N` (novo post), `A` (adicionar coluna), `R` (atualizar tudo), `,` (configurações), `?` (atalhos), `Esc` (fechar).
 - **Zero Dependências Externas, Proteção contra Rate Limit & Auto-Cura**:
   - Remove downloads remotos do GitHub (~7 MB por abertura), remove `oldtd.org` e remove `tweetdeck.dimden.dev`.
-  - **Solver local em sandbox MV3** (`public/solver.html`) suportando tanto o client Webpack quanto o novo client Vite do X (#537).
+  - **Solver 100% em TypeScript puro (`src/api/challenge.ts`)**: gera `x-client-transaction-id` localmente via Web Crypto SHA-256 — **zero `eval()`, zero `sandbox`, zero código remoto** (compatível com Chrome Web Store e Firefox AMO).
   - **Autodescoberta de GraphQL Query IDs** com cache local e recuperação automática em 404.
   - **Modo Economia de Rate Limit** (#517, #495, #487): pausa polling automaticamente após 3 min de inatividade + telemetria em tempo real de `req/min` + backoff exponencial em 429.
   - **Diagnóstico claro de conexão**: substitui `TD.core.defer.XMLHttpRequestError()` por detalhes acionáveis e botão de sincronização de cookies.
   - **Migração fácil**: importa diretamente o `OTDState.json` do OldTweetDeck antigo!
+  - **Privacidade**: 100% local, zero telemetria — veja [PRIVACY.md](PRIVACY.md).
 
 ---
 

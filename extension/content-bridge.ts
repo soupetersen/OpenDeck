@@ -24,9 +24,26 @@ function sendExtInfo() {
       },
       '*'
     );
+    chrome.runtime.sendMessage({ action: 'getPendingUpdate' }, (resp) => {
+      void chrome.runtime.lastError;
+      if (resp?.version) {
+        window.postMessage({ channel: CHANNEL, type: 'updateReady', version: resp.version }, '*');
+      }
+    });
   } catch {
     // Extension context was invalidated (e.g. after a reload)
   }
+}
+
+// Forward background store-update notifications directly to the OpenDeck SPA
+try {
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.action === 'updateReady' && typeof message.version === 'string') {
+      window.postMessage({ channel: CHANNEL, type: 'updateReady', version: message.version }, '*');
+    }
+  });
+} catch {
+  // Ignore if context is invalid
 }
 
 window.addEventListener('message', (event) => {
@@ -72,6 +89,26 @@ window.addEventListener('message', (event) => {
       chrome.storage.local.set(msg.items, () => {
         void chrome.runtime.lastError;
         window.postMessage({ channel: CHANNEL, type: 'storageSetResult', requestId: msg.requestId }, '*');
+      });
+    } else if (msg.type === 'requestUpdateCheck') {
+      if (!isContextValid()) {
+        window.postMessage(
+          { channel: CHANNEL, type: 'requestUpdateCheckResult', requestId: msg.requestId, resp: { status: 'no_update', readyToApply: false } },
+          '*'
+        );
+        return;
+      }
+      chrome.runtime.sendMessage({ action: 'requestUpdateCheck' }, (resp) => {
+        void chrome.runtime.lastError;
+        window.postMessage(
+          {
+            channel: CHANNEL,
+            type: 'requestUpdateCheckResult',
+            requestId: msg.requestId,
+            resp: resp || { status: 'no_update', readyToApply: false },
+          },
+          '*'
+        );
       });
     } else if (msg.type === 'reloadExtension') {
       if (isContextValid()) {

@@ -447,28 +447,51 @@ export const SettingsModal: React.FC = () => {
             </div>
 
             {updateInfo?.hasUpdate ? (
-              <div className="space-y-1.5">
-                <div className="text-[11.5px] text-sky-400 flex items-center justify-between gap-2">
-                  <span>
-                    {t.updateAvailable}: <strong>v{updateInfo.latestVersion}</strong>
-                  </span>
-                  <a
-                    href={updateInfo.releaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-white no-underline"
-                    style={{ backgroundColor: 'var(--od-accent)' }}
-                  >
-                    Download v{updateInfo.latestVersion} <ExternalLink className="w-3 h-3" />
-                  </a>
+              updateInfo.readyToApply ? (
+                <div className="space-y-2">
+                  <div className="text-[11.5px] text-emerald-400 flex items-center justify-between gap-2">
+                    <span>
+                      Ready to install: <strong>v{updateInfo.latestVersion}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={reloadingExt}
+                      onClick={() => void handleReloadExtension()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold text-white cursor-pointer disabled:opacity-60 hover:brightness-110"
+                      style={{ backgroundColor: 'var(--od-accent)' }}
+                    >
+                      <RotateCw className={`w-3 h-3 ${reloadingExt ? 'animate-spin' : ''}`} />
+                      Update & Reload
+                    </button>
+                  </div>
+                  <div className="text-[10.5px] leading-snug" style={{ color: 'var(--od-text-muted)' }}>
+                    Your browser already downloaded v{updateInfo.latestVersion} in the background. Click <strong>Update & Reload</strong> to apply it immediately.
+                  </div>
                 </div>
-                <div className="text-[10.5px] leading-snug" style={{ color: 'var(--od-text-muted)' }}>
-                  Chrome MV3 unpacked extensions cannot self-download code: extract the ZIP over your OpenDeck folder, then click <strong>{t.reloadExtension}</strong> to apply and refresh.
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="text-[11.5px] text-sky-400 flex items-center justify-between gap-2">
+                    <span>
+                      {t.updateAvailable}: <strong>v{updateInfo.latestVersion}</strong>
+                    </span>
+                    <a
+                      href={updateInfo.releaseUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-white no-underline"
+                      style={{ backgroundColor: 'var(--od-accent)' }}
+                    >
+                      Download v{updateInfo.latestVersion} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                  <div className="text-[10.5px] leading-snug" style={{ color: 'var(--od-text-muted)' }}>
+                    For unpacked installs, extract the ZIP over your OpenDeck folder, then click <strong>{t.reloadExtension}</strong> to apply and refresh. Store installs update automatically.
+                  </div>
                 </div>
-              </div>
+              )
             ) : (
               <div className="text-[11px]" style={{ color: 'var(--od-text-muted)' }}>
-                X API changes (GraphQL Query IDs and solver) self-heal in real time. Extension code fixes are notified via GitHub Releases.
+                X API changes self-heal locally in real time. Store installs download updates automatically and prompt you with a 1-click Update & Reload pop-up.
               </div>
             )}
 

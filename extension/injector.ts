@@ -47,7 +47,6 @@
       extensionId,
       baseUrl,
       version,
-      solverUrl: `${baseUrl}solver.html`,
     };
 
     const prepareDom = () => {

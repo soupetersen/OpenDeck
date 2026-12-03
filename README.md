@@ -38,11 +38,12 @@
 
 ### Zero External Dependencies & Reliability
 - Removes all external runtime servers (`oldtd.org`, `tweetdeck.dimden.dev`, and runtime GitHub JS downloads).
-- **Local MV3 sandboxed challenge solver** (`public/solver.html`) supporting both Webpack and Vite X web clients (#537).
+- **Pure TypeScript MV3 transaction solver** (`src/api/challenge.ts`): computes `x-client-transaction-id` locally with Web Crypto SHA-256 — **zero `eval()`, zero `sandbox`, zero remotely hosted code** (100% Chrome Web Store & Firefox AMO compliant).
 - **Dynamic GraphQL Query ID auto-discovery** from X's live bundle with automatic 404 self-healing.
 - **Rate Limit Saver Mode** (#517, #495, #487): auto-pauses polling after 3 minutes of inactivity, 4x slower polling in background tabs, live `req/min` telemetry, and exponential backoff on HTTP 429.
 - **Actionable connection diagnostics**: replaces `TD.core.defer.XMLHttpRequestError()` with clear error details and one-click cookie sync.
 - **Easy migration**: imports legacy `OTDState.json` exports from OldTweetDeck directly.
+- **Privacy**: 100% local, zero tracking — see [PRIVACY.md](PRIVACY.md).
 
 ---
 

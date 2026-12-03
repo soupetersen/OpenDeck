@@ -32,13 +32,30 @@ interface TweetCardProps {
   tweet: Tweet;
   compact?: boolean;
   isFocal?: boolean;
+  isNew?: boolean;
+  showThreadLine?: boolean;
   onClickTweet?: (tweet: Tweet) => void;
 }
 
 const COLLAPSE_CHAR_LIMIT = 320;
 const COLLAPSE_LINE_LIMIT = 6;
+const LIKE_BURST_DOTS = [
+  { angle: '0deg', color: '#f43f5e' },
+  { angle: '60deg', color: '#fb7185' },
+  { angle: '120deg', color: '#f59e0b' },
+  { angle: '180deg', color: '#ec4899' },
+  { angle: '240deg', color: '#38bdf8' },
+  { angle: '300deg', color: '#a855f7' },
+];
 
-export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, isFocal = false, onClickTweet }) => {
+export const TweetCard: React.FC<TweetCardProps> = ({
+  tweet,
+  compact = false,
+  isFocal = false,
+  isNew = false,
+  showThreadLine = false,
+  onClickTweet,
+}) => {
   const settings = useDeckStore((s) => s.settings);
   const currentUser = useDeckStore((s) => s.currentUser);
   const openComposer = useDeckStore((s) => s.openComposer);
@@ -59,6 +76,9 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   const [votingChoice, setVotingChoice] = useState<number | null>(null);
   const [translation, setTranslation] = useState<{ text: string; lang: string } | null>(null);
   const [translating, setTranslating] = useState(false);
+  const [likeBurstKey, setLikeBurstKey] = useState(0);
+  const [repostAnimKey, setRepostAnimKey] = useState(0);
+  const [bookmarkAnimKey, setBookmarkAnimKey] = useState(0);
 
   const targetId = tweet.retweetedStatusId ?? tweet.id;
   const tweetUrl = `https://x.com/${tweet.user.screenName}/status/${targetId}`;
@@ -117,6 +137,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   const handleLike = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextLiked = !tweet.liked;
+    if (nextLiked) setLikeBurstKey((k) => k + 1);
     mutateTweetGlobally(targetId, (item) => ({
       ...item,
       liked: nextLiked,
@@ -138,6 +159,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   const handleRetweet = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextRt = !tweet.retweeted;
+    if (nextRt) setRepostAnimKey((k) => k + 1);
     mutateTweetGlobally(targetId, (item) => ({
       ...item,
       retweeted: nextRt,
@@ -159,6 +181,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   const handleBookmark = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextBm = !tweet.bookmarked;
+    if (nextBm) setBookmarkAnimKey((k) => k + 1);
     mutateTweetGlobally(targetId, (item) => ({
       ...item,
       bookmarked: nextBm,
@@ -239,7 +262,9 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
   return (
     <article
       ref={cardRef}
-      className={`relative border-b transition-colors cursor-pointer select-text ${padClass}`}
+      className={`relative border-b transition-colors cursor-pointer select-text ${padClass} ${
+        isNew ? 'od-tweet-enter' : ''
+      } ${showThreadLine ? 'border-b-0 pb-1' : ''}`}
       style={{
         borderColor: 'var(--od-border)',
         backgroundColor: isFocal ? 'var(--od-bg-active)' : undefined,
@@ -298,23 +323,31 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
         </div>
       )}
 
-      <div className="flex gap-2.5 items-start">
-        {/* Avatar */}
-        <button
-          type="button"
-          className="shrink-0 mt-0.5 cursor-pointer"
-          onClick={(e) => {
-            e.stopPropagation();
-            openProfile(tweet.user);
-          }}
-        >
-          <img
-            src={tweet.user.avatarUrl}
-            alt={tweet.user.name}
-            loading="lazy"
-            className="w-9 h-9 rounded-full object-cover ring-1 ring-white/10"
-          />
-        </button>
+      <div className="flex gap-2.5 items-stretch">
+        {/* Avatar + optional X-style thread connector line */}
+        <div className="flex flex-col items-center shrink-0">
+          <button
+            type="button"
+            className="shrink-0 mt-0.5 cursor-pointer"
+            onClick={(e) => {
+              e.stopPropagation();
+              openProfile(tweet.user);
+            }}
+          >
+            <img
+              src={tweet.user.avatarUrl}
+              alt={tweet.user.name}
+              loading="lazy"
+              className={`${isFocal ? 'w-10 h-10' : 'w-9 h-9'} rounded-full object-cover ring-1 ring-white/10 transition-transform hover:scale-[1.03]`}
+            />
+          </button>
+          {showThreadLine && (
+            <div
+              className="w-0.5 flex-1 mt-1.5 min-h-[16px] rounded-full"
+              style={{ backgroundColor: 'var(--od-border-strong)' }}
+            />
+          )}
+        </div>
 
         {/* Main body */}
         <div className="min-w-0 flex-1">
@@ -739,7 +772,8 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               style={{ borderColor: 'var(--od-border)', backgroundColor: 'var(--od-bg-elevated)' }}
               onClick={(e) => {
                 e.stopPropagation();
-                openThread(tweet.quotedTweet!);
+                if (onClickTweet) onClickTweet(tweet.quotedTweet!);
+                else openThread(tweet.quotedTweet!);
               }}
             >
               <div className="flex items-center gap-1.5 text-xs mb-1">
@@ -782,30 +816,42 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
             </div>
           )}
 
-          {/* Action bar */}
-          <div className="mt-2.5 flex items-center justify-between gap-1 max-w-[390px]" style={{ color: 'var(--od-text-muted)' }}>
+          {/* Action bar (X/Twitter tactile halos & burst animations) */}
+          <div className="mt-2 flex items-center justify-between gap-1 max-w-[390px]" style={{ color: 'var(--od-text-muted)' }}>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 openComposer({ mode: 'reply', replyTo: tweet });
               }}
-              className="flex items-center gap-1 text-xs hover:text-sky-400 transition-colors cursor-pointer py-0.5 px-1 -ml-1 rounded"
-              title="Reply"
+              className="group/btn flex items-center gap-0.5 text-xs hover:text-sky-400 transition-colors cursor-pointer -ml-1.5"
+              title={t.replyAction}
             >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>{formatCount(tweet.replyCount)}</span>
+              <span className="p-1.5 rounded-full group-hover/btn:bg-sky-500/15 transition-colors">
+                <MessageCircle className="w-3.5 h-3.5" />
+              </span>
+              <span className="tabular-nums">{formatCount(tweet.replyCount)}</span>
             </button>
 
             <button
               type="button"
               onClick={handleRetweet}
-              className="flex items-center gap-1 text-xs hover:text-emerald-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
+              className="group/btn flex items-center gap-0.5 text-xs hover:text-emerald-400 transition-colors cursor-pointer"
               style={{ color: tweet.retweeted ? 'var(--od-retweet)' : undefined }}
-              title="Repost"
+              title={t.repostAction}
             >
-              <Repeat2 className="w-3.5 h-3.5" />
-              <span>{formatCount(tweet.retweetCount)}</span>
+              <span className="relative p-1.5 rounded-full group-hover/btn:bg-emerald-500/15 transition-colors">
+                <Repeat2
+                  key={repostAnimKey}
+                  className={`w-3.5 h-3.5 ${repostAnimKey > 0 && tweet.retweeted ? 'od-anim-repost' : ''}`}
+                />
+              </span>
+              <span
+                key={`rt-${repostAnimKey}`}
+                className={`tabular-nums ${repostAnimKey > 0 ? 'od-anim-count' : ''}`}
+              >
+                {formatCount(tweet.retweetCount)}
+              </span>
             </button>
 
             <button
@@ -814,27 +860,58 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                 e.stopPropagation();
                 openComposer({ mode: 'quote', quoteTweet: tweet });
               }}
-              className="flex items-center gap-1 text-xs hover:text-sky-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
-              title="Quote post"
+              className="group/btn flex items-center gap-0.5 text-xs hover:text-sky-400 transition-colors cursor-pointer"
+              title={t.quoteAction}
             >
-              <Quote className="w-3.5 h-3.5" />
-              <span>{formatCount(tweet.quoteCount)}</span>
+              <span className="p-1.5 rounded-full group-hover/btn:bg-sky-500/15 transition-colors">
+                <Quote className="w-3.5 h-3.5" />
+              </span>
+              <span className="tabular-nums">{formatCount(tweet.quoteCount)}</span>
             </button>
 
             <button
               type="button"
               onClick={handleLike}
-              className="flex items-center gap-1 text-xs hover:text-rose-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
+              className="group/btn flex items-center gap-0.5 text-xs hover:text-rose-400 transition-colors cursor-pointer"
               style={{ color: tweet.liked ? 'var(--od-like)' : undefined }}
-              title="Like"
+              title={t.likeAction}
             >
-              <Heart className={`w-3.5 h-3.5 ${tweet.liked ? 'fill-current' : ''}`} />
-              <span>{formatCount(tweet.likeCount)}</span>
+              <span className="relative p-1.5 rounded-full group-hover/btn:bg-rose-500/15 transition-colors">
+                {likeBurstKey > 0 && tweet.liked && (
+                  <React.Fragment key={likeBurstKey}>
+                    <span className="od-like-ring-burst" />
+                    {LIKE_BURST_DOTS.map((dot) => (
+                      <span
+                        key={dot.angle}
+                        className="od-like-dot"
+                        style={
+                          {
+                            backgroundColor: dot.color,
+                            '--od-angle': dot.angle,
+                          } as React.CSSProperties
+                        }
+                      />
+                    ))}
+                  </React.Fragment>
+                )}
+                <Heart
+                  key={`h-${likeBurstKey}`}
+                  className={`w-3.5 h-3.5 transition-transform ${tweet.liked ? 'fill-current' : ''} ${
+                    likeBurstKey > 0 && tweet.liked ? 'od-anim-like' : ''
+                  }`}
+                />
+              </span>
+              <span
+                key={`lk-${likeBurstKey}`}
+                className={`tabular-nums ${likeBurstKey > 0 ? 'od-anim-count' : ''}`}
+              >
+                {formatCount(tweet.likeCount)}
+              </span>
             </button>
 
             {settings.showViewsCount && tweet.viewsCount != null && tweet.viewsCount > 0 && (
               <span
-                className="flex items-center gap-1 text-[11px] py-0.5 px-1 tabular-nums"
+                className="flex items-center gap-1 text-[11px] py-1 px-1 tabular-nums"
                 title={t.views}
               >
                 <BarChart2 className="w-3.5 h-3.5" />
@@ -845,13 +922,25 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
             <button
               type="button"
               onClick={handleBookmark}
-              className="flex items-center gap-1 text-xs hover:text-amber-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
+              className="group/btn flex items-center gap-0.5 text-xs hover:text-amber-400 transition-colors cursor-pointer"
               style={{ color: tweet.bookmarked ? 'var(--od-bookmark)' : undefined }}
-              title="Bookmark"
+              title={t.bookmarkAction}
             >
-              <Bookmark className={`w-3.5 h-3.5 ${tweet.bookmarked ? 'fill-current' : ''}`} />
+              <span className="relative p-1.5 rounded-full group-hover/btn:bg-amber-500/15 transition-colors">
+                <Bookmark
+                  key={bookmarkAnimKey}
+                  className={`w-3.5 h-3.5 ${tweet.bookmarked ? 'fill-current' : ''} ${
+                    bookmarkAnimKey > 0 && tweet.bookmarked ? 'od-anim-bookmark' : ''
+                  }`}
+                />
+              </span>
               {tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (
-                <span>{formatCount(tweet.bookmarkCount)}</span>
+                <span
+                  key={`bm-${bookmarkAnimKey}`}
+                  className={`tabular-nums ${bookmarkAnimKey > 0 ? 'od-anim-count' : ''}`}
+                >
+                  {formatCount(tweet.bookmarkCount)}
+                </span>
               )}
             </button>
           </div>

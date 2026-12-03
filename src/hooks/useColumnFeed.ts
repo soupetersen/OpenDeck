@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ColumnConfig } from '../types/deck';
 import type { ApiErrorDetail } from '../types/twitter';
-import { xClient, XApiError } from '../api/xClient';
+import { columnTypeToBucket, xClient, XApiError } from '../api/xClient';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { playNotificationSound, sendDesktopNotification } from '../utils/alerts';
@@ -31,6 +31,15 @@ function toErrorDetail(err: unknown): ApiErrorDetail {
   };
 }
 
+function countActiveInSameBucket(columnType: ColumnConfig['type']): number {
+  const targetBucket = columnTypeToBucket(columnType);
+  const cols = useDeckStore.getState().columns;
+  const count = cols.filter(
+    (c) => !c.paused && c.refreshIntervalSec !== 0 && columnTypeToBucket(c.type) === targetBucket
+  ).length;
+  return Math.max(1, count);
+}
+
 export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.RefObject<boolean>) {
   const settings = useDeckStore((s) => s.settings);
   const refreshSignal = useDeckStore((s) => s.refreshSignal);
@@ -39,6 +48,12 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
   const mergeNewTweets = useTimelineStore((s) => s.mergeNewTweets);
   const appendOlderTweets = useTimelineStore((s) => s.appendOlderTweets);
   const fetchingRef = useRef(false);
+  const [recentTweetIds, setRecentTweetIds] = useState<Set<string>>(() => new Set());
+  const [effectiveIntervalSec, setEffectiveIntervalSec] = useState<number>(() =>
+    column.refreshIntervalSec === -1
+      ? xClient.getAdaptiveIntervalSec(column.type, countActiveInSameBucket(column.type))
+      : column.refreshIntervalSec
+  );
 
   useEffect(() => {
     ensureInteractionTracking();
@@ -131,6 +146,11 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
 
           const bufferPending = !isManual && Boolean(isScrolledDownRef.current);
           mergeNewTweets(column.id, page.items, bufferPending, page.topCursor, page.bottomCursor);
+
+          if (!bufferPending && fresh.length > 0) {
+            setRecentTweetIds(new Set(fresh.map((f) => f.id)));
+            window.setTimeout(() => setRecentTweetIds(new Set()), 1200);
+          }
 
           if (!isManual && fresh.length > 0) {
             const currentSettings = useDeckStore.getState().settings;
@@ -237,22 +257,35 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
     void fetchLatest(true);
   }, [fetchLatest, refreshSignal]);
 
-  // Smart auto-refresh with background tab throttling & Rate Limit Saver idle pause
+  // Smart auto-refresh with Live (Auto) rate-limit adaptation, background throttling & idle pause
   useEffect(() => {
-    if (column.paused || column.refreshIntervalSec <= 0) return;
+    if (column.paused || column.refreshIntervalSec === 0) {
+      setEffectiveIntervalSec(0);
+      return;
+    }
 
     let timer: ReturnType<typeof setTimeout>;
-    const schedule = () => {
+    const computeNextSec = () => {
+      const isLiveAuto = column.refreshIntervalSec === -1;
+      const baseSec = isLiveAuto
+        ? xClient.getAdaptiveIntervalSec(column.type, countActiveInSameBucket(column.type))
+        : column.refreshIntervalSec;
       const hiddenMultiplier = document.hidden && settings.slowInBackground ? 4 : 1;
-      const saverMultiplier = settings.rateLimitSaver ? 1.5 : 1;
-      const ms = Math.round(column.refreshIntervalSec * 1000 * hiddenMultiplier * saverMultiplier);
+      // Live (Auto) already dynamically protects against 429; fixed polling applies 1.5x saver multiplier
+      const saverMultiplier = !isLiveAuto && settings.rateLimitSaver ? 1.5 : 1;
+      return Math.max(5, Math.round(baseSec * hiddenMultiplier * saverMultiplier));
+    };
+
+    const schedule = () => {
+      const nextSec = computeNextSec();
+      setEffectiveIntervalSec(nextSec);
       timer = setTimeout(async () => {
         const isIdle = settings.rateLimitSaver && Date.now() - lastInteractionAt > IDLE_PAUSE_MS;
         if (!column.paused && !isIdle) {
           await fetchLatest(false);
         }
         schedule();
-      }, ms);
+      }, nextSec * 1000);
     };
 
     schedule();
@@ -265,11 +298,20 @@ export function useColumnFeed(column: ColumnConfig, isScrolledDownRef: React.Ref
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [column.paused, column.refreshIntervalSec, settings.slowInBackground, settings.rateLimitSaver, fetchLatest]);
+  }, [
+    column.paused,
+    column.refreshIntervalSec,
+    column.type,
+    settings.slowInBackground,
+    settings.rateLimitSaver,
+    fetchLatest,
+  ]);
 
   return {
     data: data ?? { tweets: [], pendingTweets: [], notifications: [], trends: [], loading: true, loadingMore: false },
     fetchLatest,
     loadMore,
+    effectiveIntervalSec,
+    recentTweetIds,
   };
 }

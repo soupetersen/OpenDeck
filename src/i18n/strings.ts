@@ -130,6 +130,21 @@ const ptBR = {
   upToDate: 'Você está na versão mais recente',
   requestsPerMin: 'req/min',
   uploadingMedia: 'Enviando mídia...',
+  liveAuto: 'Ao Vivo (Auto)',
+  liveAutoBadge: 'LIVE',
+  liveAutoDesc:
+    'Lê os headers x-rate-limit do X em tempo real para atualizar o mais rápido possível sem cair no limite (429). Desacelera sozinho se várias colunas dividirem o mesmo limite ou em segundo plano.',
+  activeCadence: 'Ritmo atual',
+  quotaRemaining: 'cota restante',
+  backToTimeline: 'Voltar',
+  postDetail: 'Post',
+  noRepliesYet: 'Nenhuma resposta ainda.',
+  repliesHeading: (n: number) => `Respostas (${n})`,
+  replyAction: 'Responder',
+  repostAction: 'Repostar',
+  quoteAction: 'Citar post',
+  likeAction: 'Curtir',
+  bookmarkAction: 'Salvar',
 };
 
 const en: typeof ptBR = {
@@ -262,6 +277,21 @@ const en: typeof ptBR = {
   upToDate: 'You are on the latest version',
   requestsPerMin: 'req/min',
   uploadingMedia: 'Uploading media...',
+  liveAuto: 'Live (Auto)',
+  liveAutoBadge: 'LIVE',
+  liveAutoDesc:
+    "Reads X's x-rate-limit headers in real time to poll as fast as safely possible without hitting 429 limits. Automatically slows down if multiple columns share a limit or when in the background.",
+  activeCadence: 'Active cadence',
+  quotaRemaining: 'quota left',
+  backToTimeline: 'Back',
+  postDetail: 'Post',
+  noRepliesYet: 'No replies yet.',
+  repliesHeading: (n: number) => `Replies (${n})`,
+  replyAction: 'Reply',
+  repostAction: 'Repost',
+  quoteAction: 'Quote post',
+  likeAction: 'Like',
+  bookmarkAction: 'Bookmark',
 };
 
 export type Strings = typeof ptBR;

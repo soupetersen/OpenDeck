@@ -1,14 +1,15 @@
 import React from 'react';
 import { Bell, Heart, MessageCircle, Quote, Repeat2, UserPlus } from 'lucide-react';
-import type { NotificationItem } from '../types/twitter';
+import type { NotificationItem, Tweet } from '../types/twitter';
 import { formatTimestamp } from '../utils/format';
 import { useDeckStore } from '../store/useDeckStore';
 
 interface NotificationCardProps {
   item: NotificationItem;
+  onOpenThread?: (tweet: Tweet) => void;
 }
 
-export const NotificationCard: React.FC<NotificationCardProps> = ({ item }) => {
+export const NotificationCard: React.FC<NotificationCardProps> = ({ item, onOpenThread }) => {
   const settings = useDeckStore((s) => s.settings);
   const openThread = useDeckStore((s) => s.openThread);
   const openProfile = useDeckStore((s) => s.openProfile);
@@ -38,8 +39,12 @@ export const NotificationCard: React.FC<NotificationCardProps> = ({ item }) => {
       onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--od-bg-hover)')}
       onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '')}
       onClick={() => {
-        if (item.tweet) openThread(item.tweet);
-        else if (item.actors[0]) openProfile(item.actors[0]);
+        if (item.tweet) {
+          if (onOpenThread) onOpenThread(item.tweet);
+          else openThread(item.tweet);
+        } else if (item.actors[0]) {
+          openProfile(item.actors[0]);
+        }
       }}
     >
       <div className="flex gap-2.5 items-start">

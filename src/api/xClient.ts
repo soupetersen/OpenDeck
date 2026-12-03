@@ -8,7 +8,7 @@ import type {
   TwitterList,
   User,
 } from '../types/twitter';
-import type { SearchProduct } from '../types/deck';
+import type { ColumnType, SearchProduct } from '../types/deck';
 import { challengeSolver } from './challenge';
 import { queryRegistry, TIMELINE_FEATURES, type GraphQLOperation } from './queryRegistry';
 import {
@@ -22,6 +22,86 @@ import { mockClient } from './mockClient';
 
 const PUBLIC_BEARER =
   'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
+
+export interface BucketQuota {
+  limit: number;
+  remaining: number;
+  resetAtMs: number;
+  updatedAt: number;
+}
+
+export function columnTypeToBucket(type: ColumnType): string {
+  switch (type) {
+    case 'home-following':
+      return 'HomeLatestTimeline';
+    case 'home-foryou':
+    case 'topic':
+      return 'HomeTimeline';
+    case 'notifications':
+      return 'notifications';
+    case 'mentions':
+      return 'mentions';
+    case 'search':
+      return 'SearchTimeline';
+    case 'list':
+      return 'ListLatestTweetsTimeline';
+    case 'user':
+      return 'UserTweets';
+    case 'bookmarks':
+      return 'Bookmarks';
+    case 'community':
+      return 'CommunityTweetsTimeline';
+    case 'explore':
+      return 'trends';
+  }
+}
+
+/**
+ * Computes the fastest safe polling interval (in seconds) for a column in Live (Auto) mode
+ * using real X `x-rate-limit-limit`, `x-rate-limit-remaining`, and `x-rate-limit-reset` headers.
+ */
+export function computeAdaptiveIntervalSec(
+  columnType: ColumnType,
+  activeColsInBucket: number,
+  quota?: BucketQuota,
+  nowMs = Date.now()
+): number {
+  const cols = Math.max(1, activeColsInBucket);
+
+  let minFloor = 15;
+  let baseline = 20;
+  let maxCeil = 90;
+
+  if (columnType === 'list') {
+    minFloor = 5;
+    baseline = 8;
+    maxCeil = 45;
+  } else if (columnType === 'notifications' || columnType === 'mentions') {
+    minFloor = 10;
+    baseline = 12;
+    maxCeil = 60;
+  } else if (columnType === 'explore') {
+    minFloor = 45;
+    baseline = 60;
+    maxCeil = 180;
+  }
+
+  if (!quota || quota.limit <= 0 || quota.resetAtMs <= nowMs) {
+    return Math.min(maxCeil, Math.max(minFloor, baseline * cols));
+  }
+
+  const secsLeft = Math.max(10, Math.min(900, Math.ceil((quota.resetAtMs - nowMs) / 1000)));
+  // Keep a small safety reserve (~12%, min 3 reqs) so manual clicks/scrolling never trip HTTP 429
+  const reserve = Math.max(3, Math.ceil(quota.limit * 0.12));
+  const usable = quota.remaining - reserve;
+
+  if (usable <= 0) {
+    return Math.min(180, Math.max(30, secsLeft));
+  }
+
+  const ideal = Math.ceil((secsLeft / usable) * cols);
+  return Math.min(maxCeil, Math.max(minFloor, ideal));
+}
 
 export class XApiError extends Error {
   detail: ApiErrorDetail;
@@ -73,6 +153,7 @@ interface RateLimitState {
 
 class XApiClient {
   private rateLimits = new Map<string, RateLimitState>();
+  private bucketQuotas = new Map<string, BucketQuota>();
   private inFlight = new Map<string, Promise<unknown>>();
   private listeners = new Set<() => void>();
   private globalRateLimitedUntil = 0;
@@ -100,6 +181,33 @@ class XApiClient {
       this.requestTimestamps.shift();
     }
     this.emitTelemetry();
+  }
+
+  private recordQuotaHeaders(bucket: string, headers: Headers) {
+    const limitRaw = headers.get('x-rate-limit-limit');
+    const remRaw = headers.get('x-rate-limit-remaining');
+    const resetRaw = headers.get('x-rate-limit-reset');
+    if (limitRaw == null || remRaw == null || resetRaw == null) return;
+    const limit = Number(limitRaw);
+    const remaining = Number(remRaw);
+    const resetSec = Number(resetRaw);
+    if (!Number.isFinite(limit) || !Number.isFinite(remaining) || !Number.isFinite(resetSec)) return;
+    this.bucketQuotas.set(bucket, {
+      limit,
+      remaining,
+      resetAtMs: resetSec * 1000,
+      updatedAt: Date.now(),
+    });
+    this.emitTelemetry();
+  }
+
+  getBucketQuota(columnType: ColumnType): BucketQuota | undefined {
+    return this.bucketQuotas.get(columnTypeToBucket(columnType));
+  }
+
+  getAdaptiveIntervalSec(columnType: ColumnType, activeColsInBucket = 1): number {
+    const quota = this.getBucketQuota(columnType);
+    return computeAdaptiveIntervalSec(columnType, activeColsInBucket, quota);
   }
 
   getRequestsPerMinute(): number {
@@ -202,6 +310,8 @@ class XApiClient {
         endpoint: parsed.pathname,
       });
     }
+
+    this.recordQuotaHeaders(bucket, res.headers);
 
     if (res.status === 429) {
       this.recordRateLimit(bucket, res.headers.get('retry-after'));

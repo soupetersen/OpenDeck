@@ -174,6 +174,16 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ media, possiblySensitive }
         const spanClass = media.length === 3 && idx === 0 ? 'row-span-2 h-full' : '';
         const heightClass = media.length === 1 ? 'max-h-[340px]' : media.length === 2 ? 'h-[200px]' : 'h-[145px]';
 
+        // Reserve exact aspect ratio on frame 0 for single images so @tanstack/react-virtual
+        // never caches an incorrect pre-load height and leaves empty vertical gaps.
+        const singleAspectStyle: React.CSSProperties | undefined =
+          media.length === 1 && item.width && item.height
+            ? {
+                aspectRatio: `${Math.max(0.75, Math.min(2.4, item.width / item.height))}`,
+                maxHeight: 340,
+              }
+            : undefined;
+
         return (
           <button
             key={item.id}
@@ -182,6 +192,7 @@ export const MediaGrid: React.FC<MediaGridProps> = ({ media, possiblySensitive }
               e.stopPropagation();
               openLightbox(media, idx);
             }}
+            style={singleAspectStyle}
             className={`relative block w-full overflow-hidden bg-black/20 cursor-zoom-in group ${spanClass} ${
               media.length === 3 && idx === 0 ? 'h-[294px]' : heightClass
             }`}

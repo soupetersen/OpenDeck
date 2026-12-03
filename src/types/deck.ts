@@ -27,7 +27,7 @@ export interface ColumnConfig {
   type: ColumnType;
   title: string;
   width: number; // px (280 - 680)
-  refreshIntervalSec: number; // 0 = manual only
+  refreshIntervalSec: number; // -1 = Live (Auto), 0 = manual only, >0 = fixed seconds
   paused: boolean;
   autoScroll: boolean;
   soundAlert?: boolean;

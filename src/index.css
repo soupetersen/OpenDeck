@@ -114,3 +114,110 @@ body {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ==================== X / Twitter Micro-Interactions ==================== */
+
+@keyframes od-like-pop {
+  0% { transform: scale(1); }
+  25% { transform: scale(0.78); }
+  55% { transform: scale(1.38); }
+  80% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+@keyframes od-like-ring {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.9; border-width: 3px; }
+  70% { opacity: 0.45; border-width: 1.5px; }
+  100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; border-width: 0.5px; }
+}
+
+@keyframes od-like-particle {
+  0% { transform: translate(-50%, -50%) rotate(var(--od-angle)) translateY(0) scale(1); opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { transform: translate(-50%, -50%) rotate(var(--od-angle)) translateY(-16px) scale(0.2); opacity: 0; }
+}
+
+@keyframes od-repost-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.28) rotate(-18deg); }
+  70% { transform: scale(0.92) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes od-bookmark-pop {
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.28) translateY(-2px); }
+  70% { transform: scale(0.92) translateY(0.5px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes od-count-bump {
+  0% { transform: translateY(3px); opacity: 0.4; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes od-tweet-enter {
+  0% { opacity: 0; transform: translateY(-8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes od-slide-in-right {
+  0% { opacity: 0; transform: translateX(18px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes od-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.od-anim-like {
+  animation: od-like-pop 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.od-like-ring-burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 2px solid var(--od-like);
+  pointer-events: none;
+  animation: od-like-ring 420ms ease-out forwards;
+}
+
+.od-like-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: od-like-particle 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.od-anim-repost {
+  animation: od-repost-pop 360ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.od-anim-bookmark {
+  animation: od-bookmark-pop 340ms cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+.od-anim-count {
+  animation: od-count-bump 220ms ease-out;
+}
+
+.od-tweet-enter {
+  animation: od-tweet-enter 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.od-slide-in-right {
+  animation: od-slide-in-right 190ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.od-live-dot {
+  animation: od-live-pulse 2s ease-in-out infinite;
+}

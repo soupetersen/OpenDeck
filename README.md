@@ -13,6 +13,9 @@
 - **Individual column resizing** by dragging the right edge of any column (or using quick `S / M / L / XL` presets).
 - **Virtualized timelines** (`@tanstack/react-virtual`) keeping 60fps smooth scrolling across many live columns.
 - **3 built-in themes**: Dark (Dim), AMOLED (Pure Black), and Light, plus configurable density and font size.
+- **Classic TweetDeck in-column replies**: clicking any post opens its conversation & replies inside the same column with a `← Back` button that preserves your exact scroll position.
+- **X-style micro-interactions**: hover circular halos, Like heart burst + particle ring, Repost bounce, Bookmark pop, and smooth slide-in for new live posts.
+- **Adaptive Live (Auto) mode**: dynamically reads X's `x-rate-limit-*` headers to poll as fast as safely possible without hitting HTTP 429 (enabled by default on **Following**, optional on any column alongside fast fixed intervals down to `5s`).
 - **Zero CSS / RTL bleed**: isolates extension styles from X's native stylesheet and enforces `dir="ltr"` (fixes OldTweetDeck #581, #582, #554).
 
 ### Modern X Features (2025–2026)

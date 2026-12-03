@@ -42,7 +42,7 @@ function makeDefaultColumns(): ColumnConfig[] {
       type: 'home-following',
       title: 'Following',
       width: 380,
-      refreshIntervalSec: 45,
+      refreshIntervalSec: -1,
       paused: false,
       autoScroll: false,
       filters: { ...DEFAULT_COLUMN_FILTERS },
@@ -210,12 +210,14 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     addColumn: (partial) => {
       const s = get();
       const id = `col-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const defaultRefresh =
+        partial.type === 'home-following' ? -1 : s.settings.defaultRefreshSec;
       const col: ColumnConfig = {
         id,
         type: partial.type,
         title: partial.title,
         width: partial.width ?? s.settings.defaultColumnWidth,
-        refreshIntervalSec: partial.refreshIntervalSec ?? s.settings.defaultRefreshSec,
+        refreshIntervalSec: partial.refreshIntervalSec ?? defaultRefresh,
         paused: partial.paused ?? false,
         autoScroll: partial.autoScroll ?? false,
         filters: { ...DEFAULT_COLUMN_FILTERS, ...(partial.filters || {}) },

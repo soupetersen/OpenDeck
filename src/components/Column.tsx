@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -15,6 +15,7 @@ import {
   GripVertical,
   Hash,
   Home,
+  Info,
   List,
   Loader2,
   Pause,
@@ -30,14 +31,17 @@ import {
   X,
 } from 'lucide-react';
 import type { ColumnConfig, SearchProduct } from '../types/deck';
+import type { Tweet } from '../types/twitter';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { useColumnFeed } from '../hooks/useColumnFeed';
+import { xClient } from '../api/xClient';
 import { formatCount, hasActiveFilters, matchesColumnFilters, matchesGlobalMutes } from '../utils/format';
 import { playNotificationSound, requestDesktopNotificationPermission } from '../utils/alerts';
 import { getStrings } from '../i18n/strings';
 import { TweetCard } from './TweetCard';
 import { NotificationCard } from './NotificationCard';
+import { ColumnThreadView } from './ColumnThreadView';
 
 export function getColumnIcon(type: ColumnConfig['type']) {
   const cls = 'w-4 h-4 shrink-0';
@@ -92,13 +96,29 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const [resizing, setResizing] = useState(false);
   const [mutedInput, setMutedInput] = useState(column.filters.mutedWords.join(', '));
   const [searchDraft, setSearchDraft] = useState(column.searchQuery ?? '');
+  const [threadStack, setThreadStack] = useState<Tweet[]>([]);
+
+  const activeThread = threadStack.length > 0 ? threadStack[threadStack.length - 1] : null;
+  const openInColumnThread = (tw: Tweet) => {
+    setFiltersOpen(false);
+    setThreadStack((prev) => [...prev, tw]);
+  };
+  const popInColumnThread = () => {
+    setThreadStack((prev) => prev.slice(0, -1));
+  };
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
     disabled: isOverlay,
   });
 
-  const { data, fetchLatest, loadMore } = useColumnFeed(column, isScrolledDownRef);
+  const { data, fetchLatest, loadMore, effectiveIntervalSec, recentTweetIds } = useColumnFeed(
+    column,
+    isScrolledDownRef
+  );
+
+  const isLiveAuto = column.refreshIntervalSec === -1;
+  const bucketQuota = xClient.getBucketQuota(column.type);
 
   const filteredTweets = useMemo(() => {
     const globalWords = settings.globalMutedWords ?? [];
@@ -115,9 +135,22 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const rowVirtualizer = useVirtualizer({
     count: isTweetColumn ? filteredTweets.length : 0,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 155,
+    getItemKey: (index) => filteredTweets[index]?.id ?? index,
+    estimateSize: () => 165,
     overscan: 6,
   });
+
+  // Re-measure virtualized rows whenever layout-affecting settings or column width change
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [
+    column.width,
+    settings.density,
+    settings.fontSize,
+    settings.showMediaPreviews,
+    settings.collapseLongTweets,
+    rowVirtualizer,
+  ]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -191,9 +224,26 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
         >
           <span style={{ color: 'var(--od-accent)' }}>{getColumnIcon(column.type)}</span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--od-text)' }}>
-              {column.title}
-            </h2>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-[13.5px] font-semibold truncate" style={{ color: 'var(--od-text)' }}>
+                {column.title}
+              </h2>
+              {isLiveAuto && !column.paused && (
+                <span
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tracking-wide shrink-0"
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                    color: '#34d399',
+                  }}
+                  title={`${t.liveAuto} · ~${effectiveIntervalSec}${t.seconds}${
+                    bucketQuota ? ` · ${bucketQuota.remaining}/${bucketQuota.limit} ${t.quotaRemaining}` : ''
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 od-live-dot" />
+                  {t.liveAutoBadge}
+                </span>
+              )}
+            </div>
             {column.type === 'search' && column.searchProduct && (
               <div className="text-[10.5px] truncate" style={{ color: 'var(--od-text-muted)' }}>
                 {column.searchProduct}
@@ -240,7 +290,7 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
       </header>
 
       {/* Expandable Column Settings & Filters Panel */}
-      {filtersOpen && (
+      {filtersOpen && !activeThread && (
         <div
           className="px-3.5 py-3 border-b text-xs space-y-3 shrink-0"
           style={{ borderColor: 'var(--od-border)', backgroundColor: 'var(--od-bg-elevated)' }}
@@ -353,24 +403,57 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
           )}
 
           {/* Refresh Interval & Width Presets */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: 'var(--od-border)' }}>
-            <span style={{ color: 'var(--od-text-secondary)' }}>{t.refreshInterval}</span>
-            <select
-              value={column.refreshIntervalSec}
-              onChange={(e) => updateColumn(column.id, { refreshIntervalSec: Number(e.target.value) })}
-              className="px-2 py-1 rounded-lg border text-xs outline-none cursor-pointer"
-              style={{
-                borderColor: 'var(--od-border-strong)',
-                backgroundColor: 'var(--od-bg-column)',
-                color: 'var(--od-text)',
-              }}
-            >
-              <option value={0}>{t.manualOnly}</option>
-              <option value={20}>20{t.seconds}</option>
-              <option value={45}>45{t.seconds}</option>
-              <option value={90}>90{t.seconds}</option>
-              <option value={180}>180{t.seconds}</option>
-            </select>
+          <div className="space-y-2 pt-2 border-t" style={{ borderColor: 'var(--od-border)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <span style={{ color: 'var(--od-text-secondary)' }}>{t.refreshInterval}</span>
+              <select
+                value={column.refreshIntervalSec}
+                onChange={(e) => updateColumn(column.id, { refreshIntervalSec: Number(e.target.value) })}
+                className="px-2 py-1 rounded-lg border text-xs outline-none cursor-pointer"
+                style={{
+                  borderColor: isLiveAuto ? 'rgba(16, 185, 129, 0.5)' : 'var(--od-border-strong)',
+                  backgroundColor: 'var(--od-bg-column)',
+                  color: 'var(--od-text)',
+                }}
+              >
+                <option value={-1}>{t.liveAuto}</option>
+                <option value={0}>{t.manualOnly}</option>
+                <option value={5}>5{t.seconds}</option>
+                <option value={10}>10{t.seconds}</option>
+                <option value={15}>15{t.seconds}</option>
+                <option value={20}>20{t.seconds}</option>
+                <option value={30}>30{t.seconds}</option>
+                <option value={45}>45{t.seconds}</option>
+                <option value={60}>60{t.seconds}</option>
+                <option value={90}>90{t.seconds}</option>
+                <option value={180}>180{t.seconds}</option>
+              </select>
+            </div>
+
+            {isLiveAuto && (
+              <div
+                className="p-2.5 rounded-xl border text-[11px] leading-relaxed space-y-1"
+                style={{
+                  borderColor: 'rgba(16, 185, 129, 0.28)',
+                  backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                  color: 'var(--od-text-secondary)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2 font-medium text-emerald-400">
+                  <span className="flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 shrink-0" />
+                    {t.activeCadence}: ~{effectiveIntervalSec}
+                    {t.seconds}
+                  </span>
+                  {bucketQuota && (
+                    <span className="text-[10.5px] opacity-85 tabular-nums">
+                      {bucketQuota.remaining}/{bucketQuota.limit} {t.quotaRemaining}
+                    </span>
+                  )}
+                </div>
+                <p className="opacity-90">{t.liveAutoDesc}</p>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -503,7 +586,7 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
       )}
 
       {/* Pending new tweets pill */}
-      {data.pendingTweets.length > 0 && (
+      {!activeThread && data.pendingTweets.length > 0 && (
         <div className="absolute top-13 left-1/2 -translate-x-1/2 z-20">
           <button
             type="button"
@@ -521,7 +604,7 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
       )}
 
       {/* Inline error notice */}
-      {data.error && (
+      {!activeThread && data.error && (
         <div
           className="px-3 py-2.5 border-b flex items-start gap-2 text-xs shrink-0"
           style={{
@@ -551,11 +634,21 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
         </div>
       )}
 
-      {/* Scrollable Column Body */}
+      {/* Classic TweetDeck In-Column Tweet Detail & Replies */}
+      {activeThread && (
+        <ColumnThreadView
+          tweet={activeThread}
+          depth={threadStack.length}
+          onBack={popInColumnThread}
+          onSelectTweet={openInColumnThread}
+        />
+      )}
+
+      {/* Scrollable Column Body (kept mounted when viewing a thread so scroll position is preserved) */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto overflow-x-hidden relative"
+        className={activeThread ? 'hidden' : 'flex-1 overflow-y-auto overflow-x-hidden relative'}
       >
         {/* Notifications column */}
         {column.type === 'notifications' && (
@@ -565,7 +658,9 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
                 {t.noPosts}
               </div>
             ) : (
-              data.notifications.map((item) => <NotificationCard key={item.id} item={item} />)
+              data.notifications.map((item) => (
+                <NotificationCard key={item.id} item={item} onOpenThread={openInColumnThread} />
+              ))
             )}
           </div>
         )}
@@ -666,7 +761,11 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
                     >
-                      <TweetCard tweet={tweet} />
+                      <TweetCard
+                        tweet={tweet}
+                        onClickTweet={openInColumnThread}
+                        isNew={recentTweetIds.has(tweet.id)}
+                      />
                     </div>
                   );
                 })}

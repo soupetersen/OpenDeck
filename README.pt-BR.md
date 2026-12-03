@@ -11,6 +11,9 @@
   - **Redimensionamento individual de largura** arrastando a borda direita de cada coluna (ou usando presets `S / M / L / XL`).
   - **Timelines virtualizadas** (`@tanstack/react-virtual`) para suportar centenas de posts em múltiplas colunas sem travar.
   - **3 Temas integrados**: Escuro (Dim), AMOLED (Preto puro) e Claro, com densidade e tamanho de fonte configuráveis.
+  - **Respostas dentro da própria coluna (estilo TweetDeck clássico)**: clicar em um post abre a conversa e replies na mesma coluna com botão `← Voltar` preservando a posição exata da rolagem.
+  - **Micro-interações estilo X**: halos circulares no hover, explosão de partículas e anel no Like, bounce no Repost, pop no Bookmark e entrada suave de novos posts ao vivo.
+  - **Modo Ao Vivo (Auto) adaptativo**: lê os cabeçalhos `x-rate-limit-*` do X em tempo real para atualizar o mais rápido possível sem cair em HTTP 429 (padrão em **Seguindo**, opcional em qualquer coluna junto com intervalos fixos a partir de `5s`).
   - **Proteção contra conflitos de CSS e RTL**: isola os estilos da interface e força `dir="ltr"`, resolvendo os bugs #581, #582 e #554.
 - **Recursos Modernos do X (2025–2026)**:
   - **Artigos do X (X Articles)**: renderiza cards de artigos com modal leitor completo dentro do OpenDeck.

@@ -48,7 +48,7 @@ const LIKE_BURST_DOTS = [
   { angle: '300deg', color: '#a855f7' },
 ];
 
-export const TweetCard: React.FC<TweetCardProps> = ({
+export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   tweet,
   compact = false,
   isFocal = false,
@@ -948,4 +948,5 @@ export const TweetCard: React.FC<TweetCardProps> = ({
       </div>
     </article>
   );
-};
+});
+TweetCard.displayName = 'TweetCard';

@@ -1,6 +1,6 @@
 {
   "name": "opendeck",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": false,
   "type": "module",
   "description": "OpenDeck — A modern, open-source TweetDeck replacement for X/Twitter built with React, TypeScript & Tailwind CSS.",

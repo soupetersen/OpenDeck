@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   AlertTriangle,
   ArrowUp,
@@ -99,13 +98,13 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const [threadStack, setThreadStack] = useState<Tweet[]>([]);
 
   const activeThread = threadStack.length > 0 ? threadStack[threadStack.length - 1] : null;
-  const openInColumnThread = (tw: Tweet) => {
+  const openInColumnThread = useCallback((tw: Tweet) => {
     setFiltersOpen(false);
     setThreadStack((prev) => [...prev, tw]);
-  };
-  const popInColumnThread = () => {
+  }, []);
+  const popInColumnThread = useCallback(() => {
     setThreadStack((prev) => prev.slice(0, -1));
-  };
+  }, []);
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
@@ -131,26 +130,6 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
   const filtersActive = hasActiveFilters(column.filters);
 
   const isTweetColumn = column.type !== 'notifications' && column.type !== 'explore';
-
-  const rowVirtualizer = useVirtualizer({
-    count: isTweetColumn ? filteredTweets.length : 0,
-    getScrollElement: () => scrollRef.current,
-    getItemKey: (index) => filteredTweets[index]?.id ?? index,
-    estimateSize: () => 165,
-    overscan: 6,
-  });
-
-  // Re-measure virtualized rows whenever layout-affecting settings or column width change
-  useEffect(() => {
-    rowVirtualizer.measure();
-  }, [
-    column.width,
-    settings.density,
-    settings.fontSize,
-    settings.showMediaPreviews,
-    settings.collapseLongTweets,
-    rowVirtualizer,
-  ]);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -634,160 +613,146 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
         </div>
       )}
 
-      {/* Classic TweetDeck In-Column Tweet Detail & Replies */}
-      {activeThread && (
-        <ColumnThreadView
-          tweet={activeThread}
-          depth={threadStack.length}
-          onBack={popInColumnThread}
-          onSelectTweet={openInColumnThread}
-        />
-      )}
+      {/* Column Body Container (keeps timeline scrollTop intact behind in-column thread overlay) */}
+      <div className="flex-1 relative min-h-0 overflow-hidden">
+        {/* Scrollable Timeline Body */}
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="h-full overflow-y-auto overflow-x-hidden relative"
+        >
+          {/* Notifications column */}
+          {column.type === 'notifications' && (
+            <div>
+              {data.notifications.length === 0 && !data.loading ? (
+                <div className="p-8 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
+                  {t.noPosts}
+                </div>
+              ) : (
+                data.notifications.map((item) => (
+                  <NotificationCard key={item.id} item={item} onOpenThread={openInColumnThread} />
+                ))
+              )}
+            </div>
+          )}
 
-      {/* Scrollable Column Body (kept mounted when viewing a thread so scroll position is preserved) */}
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className={activeThread ? 'hidden' : 'flex-1 overflow-y-auto overflow-x-hidden relative'}
-      >
-        {/* Notifications column */}
-        {column.type === 'notifications' && (
-          <div>
-            {data.notifications.length === 0 && !data.loading ? (
-              <div className="p-8 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
-                {t.noPosts}
-              </div>
-            ) : (
-              data.notifications.map((item) => (
-                <NotificationCard key={item.id} item={item} onOpenThread={openInColumnThread} />
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Explore / Trends column */}
-        {column.type === 'explore' && (
-          <div className="divide-y" style={{ borderColor: 'var(--od-border)' }}>
-            {data.trends.length === 0 && !data.loading ? (
-              <div className="p-8 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
-                {t.noPosts}
-              </div>
-            ) : (
-              data.trends.map((trend, idx) => (
-                <button
-                  key={`${trend.name}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    addColumn({
-                      type: 'search',
-                      title: trend.name,
-                      searchQuery: trend.name,
-                      searchProduct: 'Latest',
-                    });
-                  }}
-                  className="w-full px-4 py-3 text-left transition-colors cursor-pointer flex items-start justify-between gap-2"
-                  style={{ borderColor: 'var(--od-border)' }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--od-bg-hover)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '')}
-                >
-                  <div className="min-w-0">
-                    {trend.category && (
-                      <div className="text-[11px]" style={{ color: 'var(--od-text-muted)' }}>
-                        {trend.category}
-                      </div>
-                    )}
-                    <div className="text-sm font-semibold truncate mt-0.5" style={{ color: 'var(--od-text)' }}>
-                      {trend.name}
-                    </div>
-                    {trend.tweetVolume && (
-                      <div className="text-[11px] mt-0.5" style={{ color: 'var(--od-text-muted)' }}>
-                        {formatCount(trend.tweetVolume)} posts
-                      </div>
-                    )}
-                  </div>
-                  <Flame className="w-4 h-4 shrink-0 mt-1 opacity-60" style={{ color: 'var(--od-accent)' }} />
-                </button>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Virtualized Tweet Column */}
-        {isTweetColumn && (
-          <>
-            {data.loading && data.tweets.length === 0 ? (
-              <div className="p-10 flex flex-col items-center justify-center gap-2 text-xs" style={{ color: 'var(--od-text-muted)' }}>
-                <Loader2 className="w-5 h-5 animate-spin" style={{ color: 'var(--od-accent)' }} />
-                <span>{t.loading}</span>
-              </div>
-            ) : filteredTweets.length === 0 ? (
-              <div className="p-8 text-center text-xs space-y-2" style={{ color: 'var(--od-text-muted)' }}>
-                <p>{data.tweets.length > 0 && filtersActive ? t.noFilteredPosts : t.noPosts}</p>
-                {filtersActive && (
+          {/* Explore / Trends column */}
+          {column.type === 'explore' && (
+            <div className="divide-y" style={{ borderColor: 'var(--od-border)' }}>
+              {data.trends.length === 0 && !data.loading ? (
+                <div className="p-8 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
+                  {t.noPosts}
+                </div>
+              ) : (
+                data.trends.map((trend, idx) => (
                   <button
+                    key={`${trend.name}-${idx}`}
                     type="button"
                     onClick={() => {
-                      resetColumnFilters(column.id);
-                      setMutedInput('');
+                      addColumn({
+                        type: 'search',
+                        title: trend.name,
+                        searchQuery: trend.name,
+                        searchProduct: 'Latest',
+                      });
                     }}
-                    className="px-3 py-1 rounded-lg font-medium cursor-pointer"
-                    style={{ backgroundColor: 'var(--od-bg-active)', color: 'var(--od-accent)' }}
+                    className="w-full px-4 py-3 text-left transition-colors cursor-pointer flex items-start justify-between gap-2"
+                    style={{ borderColor: 'var(--od-border)' }}
+                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--od-bg-hover)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '')}
                   >
-                    {t.clearFilters}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div
-                style={{
-                  height: `${rowVirtualizer.getTotalSize()}px`,
-                  width: '100%',
-                  position: 'relative',
-                }}
-              >
-                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                  const tweet = filteredTweets[virtualRow.index];
-                  if (!tweet) return null;
-                  return (
-                    <div
-                      key={tweet.id}
-                      data-index={virtualRow.index}
-                      ref={rowVirtualizer.measureElement}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                    >
-                      <TweetCard
-                        tweet={tweet}
-                        onClickTweet={openInColumnThread}
-                        isNew={recentTweetIds.has(tweet.id)}
-                      />
+                    <div className="min-w-0">
+                      {trend.category && (
+                        <div className="text-[11px]" style={{ color: 'var(--od-text-muted)' }}>
+                          {trend.category}
+                        </div>
+                      )}
+                      <div className="text-sm font-semibold truncate mt-0.5" style={{ color: 'var(--od-text)' }}>
+                        {trend.name}
+                      </div>
+                      {trend.tweetVolume && (
+                        <div className="text-[11px] mt-0.5" style={{ color: 'var(--od-text-muted)' }}>
+                          {formatCount(trend.tweetVolume)} posts
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    <Flame className="w-4 h-4 shrink-0 mt-1 opacity-60" style={{ color: 'var(--od-accent)' }} />
+                  </button>
+                ))
+              )}
+            </div>
+          )}
 
-            {/* Load more button */}
-            {data.bottomCursor && filteredTweets.length > 0 && (
-              <div className="p-3 flex justify-center">
-                <button
-                  type="button"
-                  disabled={data.loadingMore}
-                  onClick={() => void loadMore()}
-                  className="px-4 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/5 disabled:opacity-50 flex items-center gap-1.5"
-                  style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text-secondary)' }}
-                >
-                  {data.loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {t.loadMore}
-                </button>
-              </div>
-            )}
-          </>
+          {/* Tweet Column (native block flow — zero overlap or height gaps) */}
+          {isTweetColumn && (
+            <>
+              {data.loading && data.tweets.length === 0 ? (
+                <div className="p-10 flex flex-col items-center justify-center gap-2 text-xs" style={{ color: 'var(--od-text-muted)' }}>
+                  <Loader2 className="w-5 h-5 animate-spin" style={{ color: 'var(--od-accent)' }} />
+                  <span>{t.loading}</span>
+                </div>
+              ) : filteredTweets.length === 0 ? (
+                <div className="p-8 text-center text-xs space-y-2" style={{ color: 'var(--od-text-muted)' }}>
+                  <p>{data.tweets.length > 0 && filtersActive ? t.noFilteredPosts : t.noPosts}</p>
+                  {filtersActive && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetColumnFilters(column.id);
+                        setMutedInput('');
+                      }}
+                      className="px-3 py-1 rounded-lg font-medium cursor-pointer"
+                      style={{ backgroundColor: 'var(--od-bg-active)', color: 'var(--od-accent)' }}
+                    >
+                      {t.clearFilters}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  {filteredTweets.map((tweet) => (
+                    <TweetCard
+                      key={tweet.id}
+                      tweet={tweet}
+                      onClickTweet={openInColumnThread}
+                      isNew={recentTweetIds.has(tweet.id)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Load more button */}
+              {data.bottomCursor && filteredTweets.length > 0 && (
+                <div className="p-3 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={data.loadingMore}
+                    onClick={() => void loadMore()}
+                    className="px-4 py-1.5 rounded-xl text-xs font-medium border cursor-pointer transition-colors hover:bg-white/5 disabled:opacity-50 flex items-center gap-1.5"
+                    style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text-secondary)' }}
+                  >
+                    {data.loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {t.loadMore}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Classic TweetDeck In-Column Tweet Detail & Replies Overlay */}
+        {activeThread && (
+          <div
+            className="absolute inset-0 z-20 flex flex-col"
+            style={{ backgroundColor: 'var(--od-bg-column)' }}
+          >
+            <ColumnThreadView
+              tweet={activeThread}
+              depth={threadStack.length}
+              onBack={popInColumnThread}
+              onSelectTweet={openInColumnThread}
+            />
+          </div>
         )}
       </div>
 

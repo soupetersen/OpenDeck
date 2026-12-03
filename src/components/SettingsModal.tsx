@@ -127,11 +127,16 @@ export const SettingsModal: React.FC = () => {
 
   const handleReloadExtension = async () => {
     setReloadingExt(true);
-    const ok = await triggerExtensionReload();
-    setReloadingExt(false);
+    const ok = triggerExtensionReload();
     if (!ok) {
+      setReloadingExt(false);
       pushToast('Only available when running as an installed browser extension.', 'info');
+      return;
     }
+    pushToast('Reloading OpenDeck extension and refreshing tab...', 'info');
+    window.setTimeout(() => {
+      window.location.reload();
+    }, 700);
   };
 
   return (
@@ -442,18 +447,24 @@ export const SettingsModal: React.FC = () => {
             </div>
 
             {updateInfo?.hasUpdate ? (
-              <div className="text-[11.5px] text-sky-400 flex items-center justify-between gap-2">
-                <span>
-                  {t.updateAvailable}: <strong>v{updateInfo.latestVersion}</strong>
-                </span>
-                <a
-                  href={updateInfo.releaseUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 underline font-medium"
-                >
-                  GitHub <ExternalLink className="w-3 h-3" />
-                </a>
+              <div className="space-y-1.5">
+                <div className="text-[11.5px] text-sky-400 flex items-center justify-between gap-2">
+                  <span>
+                    {t.updateAvailable}: <strong>v{updateInfo.latestVersion}</strong>
+                  </span>
+                  <a
+                    href={updateInfo.releaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-white no-underline"
+                    style={{ backgroundColor: 'var(--od-accent)' }}
+                  >
+                    Download v{updateInfo.latestVersion} <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <div className="text-[10.5px] leading-snug" style={{ color: 'var(--od-text-muted)' }}>
+                  Chrome MV3 unpacked extensions cannot self-download code: extract the ZIP over your OpenDeck folder, then click <strong>{t.reloadExtension}</strong> to apply and refresh.
+                </div>
               </div>
             ) : (
               <div className="text-[11px]" style={{ color: 'var(--od-text-muted)' }}>

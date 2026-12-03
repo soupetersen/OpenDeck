@@ -6,7 +6,7 @@ const REPO = 'soupetersen/OpenDeck';
 
 export function getCurrentExtensionVersion(): string {
   const win = window as unknown as { __OPENDECK_EXTENSION__?: { version?: string } };
-  return win.__OPENDECK_EXTENSION__?.version || '1.2.1';
+  return win.__OPENDECK_EXTENSION__?.version || '1.2.2';
 }
 
 export function compareSemver(a: string, b: string): number {

@@ -259,15 +259,127 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   const segments = tokenizeTweetText(tweet);
   const showPollResults = Boolean(tweet.poll && (tweet.poll.isFinal || tweet.poll.selectedChoice != null));
 
+  const focalDate = isFocal
+    ? (() => {
+        const d = new Date(tweet.createdAt);
+        if (Number.isNaN(d.getTime())) return '';
+        const locale = settings.language === 'pt-BR' ? 'pt-BR' : 'en-US';
+        const timeStr = d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+        const dateStr = d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
+        return `${timeStr} · ${dateStr}`;
+      })()
+    : '';
+
+  const overflowMenu = (
+    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={() => setMenuOpen((o) => !o)}
+        className="p-1.5 -mr-1 rounded-full opacity-65 hover:opacity-100 hover:bg-white/10 transition-colors cursor-pointer"
+        style={{ color: 'var(--od-text-secondary)' }}
+      >
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+      {menuOpen && (
+        <div
+          className="absolute right-0 top-8 z-30 w-52 rounded-xl border shadow-xl py-1 text-xs"
+          style={{
+            backgroundColor: 'var(--od-bg-elevated)',
+            borderColor: 'var(--od-border-strong)',
+            color: 'var(--od-text)',
+          }}
+        >
+          <button
+            type="button"
+            className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+            onClick={() => {
+              navigator.clipboard?.writeText(shareUrl);
+              pushToast(`${t.copied} (${settings.linkCopyDomain})`, 'success');
+              setMenuOpen(false);
+            }}
+          >
+            <Link2 className="w-3.5 h-3.5" />
+            {t.copyLink}
+          </button>
+          <a
+            href={tweetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5"
+            onClick={() => setMenuOpen(false)}
+          >
+            <ExternalLink className="w-3.5 h-3.5" />
+            {t.openOnX}
+          </a>
+          <button
+            type="button"
+            className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+            onClick={() => {
+              setMenuOpen(false);
+              addColumn({
+                type: 'search',
+                title: `Quotes · @${tweet.user.screenName}`,
+                searchQuery: `quoted_tweet_id:${targetId}`,
+                searchProduct: 'Latest',
+              });
+              pushToast('Quotes column added', 'info');
+            }}
+          >
+            <Search className="w-3.5 h-3.5" />
+            {t.viewQuotes}
+          </button>
+          <button
+            type="button"
+            className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+            onClick={(e) => {
+              setMenuOpen(false);
+              void handleTranslate(e);
+            }}
+          >
+            <Languages className="w-3.5 h-3.5" />
+            {translation ? t.showOriginal : t.translate}
+          </button>
+          {!isOwn && (
+            <button
+              type="button"
+              className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
+              style={{ color: '#f59e0b' }}
+              onClick={() => {
+                setMenuOpen(false);
+                muteUserGlobally(tweet.user.screenName);
+                pushToast(`@${tweet.user.screenName} ${t.userMuted}`, 'info');
+              }}
+            >
+              <VolumeX className="w-3.5 h-3.5" />
+              <span className="truncate">
+                {t.muteUser}
+                {tweet.user.screenName}
+              </span>
+            </button>
+          )}
+          {isOwn && (
+            <button
+              type="button"
+              className="w-full px-3 py-2 flex items-center gap-2 hover:bg-red-500/10 text-red-400 cursor-pointer text-left"
+              onClick={() => void handleDelete()}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {t.deletePost}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <article
       ref={cardRef}
-      className={`relative border-b transition-colors cursor-pointer select-text ${padClass} ${
-        isNew ? 'od-tweet-enter' : ''
-      } ${showThreadLine ? 'border-b-0 pb-1' : ''}`}
+      className={`relative border-b transition-colors select-text ${
+        isFocal ? 'px-4 pt-3.5 pb-1 cursor-default' : `cursor-pointer ${padClass}`
+      } ${isNew ? 'od-tweet-enter' : ''} ${showThreadLine ? 'border-b-0 pb-1' : ''}`}
       style={{
         borderColor: 'var(--od-border)',
-        backgroundColor: isFocal ? 'var(--od-bg-active)' : undefined,
       }}
       onMouseEnter={(e) => {
         if (!isFocal) e.currentTarget.style.backgroundColor = 'var(--od-bg-hover)';
@@ -275,12 +387,16 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
       onMouseLeave={(e) => {
         if (!isFocal) e.currentTarget.style.backgroundColor = '';
       }}
-      onClick={() => (onClickTweet ? onClickTweet(tweet) : openThread(tweet))}
+      onClick={() => {
+        if (isFocal) return;
+        if (onClickTweet) onClickTweet(tweet);
+        else openThread(tweet);
+      }}
     >
       {/* Community badge */}
       {tweet.community && (
         <div
-          className="flex items-center gap-1.5 text-[11px] font-medium mb-1 ml-7"
+          className={`flex items-center gap-1.5 text-[11px] font-medium mb-1.5 ${isFocal ? '' : 'ml-7'}`}
           style={{ color: 'var(--od-accent)' }}
         >
           <Users className="w-3 h-3 shrink-0" />
@@ -306,7 +422,7 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
       {/* Retweet indicator */}
       {tweet.retweetedBy && (
         <div
-          className="flex items-center gap-1.5 text-[11px] font-medium mb-1.5 ml-7"
+          className={`flex items-center gap-1.5 text-[11px] font-medium mb-2 ${isFocal ? '' : 'ml-7'}`}
           style={{ color: 'var(--od-text-muted)' }}
         >
           <Repeat2 className="w-3.5 h-3.5" style={{ color: 'var(--od-retweet)' }} />
@@ -323,183 +439,146 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
         </div>
       )}
 
-      <div className="flex gap-2.5 items-stretch">
-        {/* Avatar + optional X-style thread connector line */}
-        <div className="flex flex-col items-center shrink-0">
-          <button
-            type="button"
-            className="shrink-0 mt-0.5 cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              openProfile(tweet.user);
-            }}
-          >
-            <img
-              src={tweet.user.avatarUrl}
-              alt={tweet.user.name}
-              loading="lazy"
-              className={`${isFocal ? 'w-10 h-10' : 'w-9 h-9'} rounded-full object-cover ring-1 ring-white/10 transition-transform hover:scale-[1.03]`}
-            />
-          </button>
-          {showThreadLine && (
-            <div
-              className="w-0.5 flex-1 mt-1.5 min-h-[16px] rounded-full"
-              style={{ backgroundColor: 'var(--od-border-strong)' }}
-            />
-          )}
+      {/* Focal X-style stacked header (full-width body below) */}
+      {isFocal && (
+        <div className="flex items-center justify-between gap-2.5 mb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              className="shrink-0 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                openProfile(tweet.user);
+              }}
+            >
+              <img
+                src={tweet.user.avatarUrl}
+                alt={tweet.user.name}
+                loading="lazy"
+                className="w-10 h-10 rounded-full object-cover ring-1 ring-white/10 transition-transform hover:scale-[1.03]"
+              />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  className="font-bold text-[14.5px] leading-tight truncate hover:underline cursor-pointer"
+                  style={{ color: 'var(--od-text)' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openProfile(tweet.user);
+                  }}
+                >
+                  {tweet.user.name}
+                </button>
+                {tweet.user.verified && (
+                  <BadgeCheck
+                    className="w-4 h-4 shrink-0"
+                    style={{
+                      color: tweet.user.verifiedType === 'Business' ? '#f59e0b' : 'var(--od-accent)',
+                    }}
+                  />
+                )}
+                {tweet.isEdited && (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[10px] px-1 py-0.5 rounded shrink-0"
+                    style={{ color: 'var(--od-text-muted)', backgroundColor: 'var(--od-bg-elevated)' }}
+                    title={t.edited}
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </div>
+              <div className="text-[12.5px] truncate mt-0.5" style={{ color: 'var(--od-text-muted)' }}>
+                @{tweet.user.screenName}
+              </div>
+            </div>
+          </div>
+          {overflowMenu}
         </div>
+      )}
+
+      <div className={isFocal ? 'block' : 'flex gap-2.5 items-stretch'}>
+        {/* Avatar + optional X-style thread connector line (non-focal timeline cards) */}
+        {!isFocal && (
+          <div className="flex flex-col items-center shrink-0">
+            <button
+              type="button"
+              className="shrink-0 mt-0.5 cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                openProfile(tweet.user);
+              }}
+            >
+              <img
+                src={tweet.user.avatarUrl}
+                alt={tweet.user.name}
+                loading="lazy"
+                className="w-9 h-9 rounded-full object-cover ring-1 ring-white/10 transition-transform hover:scale-[1.03]"
+              />
+            </button>
+            {showThreadLine && (
+              <div
+                className="w-0.5 flex-1 mt-1.5 min-h-[16px] rounded-full"
+                style={{ backgroundColor: 'var(--od-border-strong)' }}
+              />
+            )}
+          </div>
+        )}
 
         {/* Main body */}
         <div className="min-w-0 flex-1">
-          {/* Author row */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1 min-w-0">
-              <button
-                type="button"
-                className="font-semibold text-[13.5px] truncate hover:underline cursor-pointer"
-                style={{ color: 'var(--od-text)' }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openProfile(tweet.user);
-                }}
-              >
-                {tweet.user.name}
-              </button>
-              {tweet.user.verified && (
-                <BadgeCheck
-                  className="w-3.5 h-3.5 shrink-0"
-                  style={{
-                    color: tweet.user.verifiedType === 'Business' ? '#f59e0b' : 'var(--od-accent)',
+          {/* Author row (non-focal timeline cards) */}
+          {!isFocal && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 min-w-0">
+                <button
+                  type="button"
+                  className="font-semibold text-[13.5px] truncate hover:underline cursor-pointer"
+                  style={{ color: 'var(--od-text)' }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openProfile(tweet.user);
                   }}
-                />
-              )}
-              <span className="text-xs truncate" style={{ color: 'var(--od-text-muted)' }}>
-                @{tweet.user.screenName}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--od-text-muted)' }}>·</span>
-              <a
-                href={tweetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="text-xs shrink-0 hover:underline"
-                style={{ color: 'var(--od-text-muted)' }}
-                title={new Date(tweet.createdAt).toLocaleString()}
-              >
-                {formatTimestamp(tweet.createdAt, settings.relativeTimestamps, settings.language)}
-              </a>
-              {tweet.isEdited && (
-                <span
-                  className="inline-flex items-center gap-0.5 text-[10px] px-1 py-0.5 rounded shrink-0"
-                  style={{ color: 'var(--od-text-muted)', backgroundColor: 'var(--od-bg-elevated)' }}
-                  title={t.edited}
                 >
-                  <Pencil className="w-2.5 h-2.5" />
+                  {tweet.user.name}
+                </button>
+                {tweet.user.verified && (
+                  <BadgeCheck
+                    className="w-3.5 h-3.5 shrink-0"
+                    style={{
+                      color: tweet.user.verifiedType === 'Business' ? '#f59e0b' : 'var(--od-accent)',
+                    }}
+                  />
+                )}
+                <span className="text-xs truncate" style={{ color: 'var(--od-text-muted)' }}>
+                  @{tweet.user.screenName}
                 </span>
-              )}
-            </div>
-
-            {/* Overflow menu */}
-            <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((o) => !o)}
-                className="p-1 rounded-md opacity-60 hover:opacity-100 cursor-pointer"
-                style={{ color: 'var(--od-text-secondary)' }}
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-              {menuOpen && (
-                <div
-                  className="absolute right-0 top-7 z-30 w-52 rounded-xl border shadow-xl py-1 text-xs"
-                  style={{
-                    backgroundColor: 'var(--od-bg-elevated)',
-                    borderColor: 'var(--od-border-strong)',
-                    color: 'var(--od-text)',
-                  }}
+                <span className="text-xs" style={{ color: 'var(--od-text-muted)' }}>·</span>
+                <a
+                  href={tweetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-xs shrink-0 hover:underline"
+                  style={{ color: 'var(--od-text-muted)' }}
+                  title={new Date(tweet.createdAt).toLocaleString()}
                 >
-                  <button
-                    type="button"
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(shareUrl);
-                      pushToast(`${t.copied} (${settings.linkCopyDomain})`, 'success');
-                      setMenuOpen(false);
-                    }}
+                  {formatTimestamp(tweet.createdAt, settings.relativeTimestamps, settings.language)}
+                </a>
+                {tweet.isEdited && (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[10px] px-1 py-0.5 rounded shrink-0"
+                    style={{ color: 'var(--od-text-muted)', backgroundColor: 'var(--od-bg-elevated)' }}
+                    title={t.edited}
                   >
-                    <Link2 className="w-3.5 h-3.5" />
-                    {t.copyLink}
-                  </button>
-                  <a
-                    href={tweetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    {t.openOnX}
-                  </a>
-                  <button
-                    type="button"
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      addColumn({
-                        type: 'search',
-                        title: `Quotes · @${tweet.user.screenName}`,
-                        searchQuery: `quoted_tweet_id:${targetId}`,
-                        searchProduct: 'Latest',
-                      });
-                      pushToast('Quotes column added', 'info');
-                    }}
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    {t.viewQuotes}
-                  </button>
-                  <button
-                    type="button"
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
-                    onClick={(e) => {
-                      setMenuOpen(false);
-                      void handleTranslate(e);
-                    }}
-                  >
-                    <Languages className="w-3.5 h-3.5" />
-                    {translation ? t.showOriginal : t.translate}
-                  </button>
-                  {!isOwn && (
-                    <button
-                      type="button"
-                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-white/5 cursor-pointer text-left"
-                      style={{ color: '#f59e0b' }}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        muteUserGlobally(tweet.user.screenName);
-                        pushToast(`@${tweet.user.screenName} ${t.userMuted}`, 'info');
-                      }}
-                    >
-                      <VolumeX className="w-3.5 h-3.5" />
-                      <span className="truncate">
-                        {t.muteUser}
-                        {tweet.user.screenName}
-                      </span>
-                    </button>
-                  )}
-                  {isOwn && (
-                    <button
-                      type="button"
-                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-red-500/10 text-red-400 cursor-pointer text-left"
-                      onClick={() => void handleDelete()}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      {t.deletePost}
-                    </button>
-                  )}
-                </div>
-              )}
+                    <Pencil className="w-2.5 h-2.5" />
+                  </span>
+                )}
+              </div>
+              {overflowMenu}
             </div>
-          </div>
+          )}
 
           {/* Replying to */}
           {tweet.inReplyToScreenName && (
@@ -816,21 +895,97 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
             </div>
           )}
 
+          {/* Focal Post Timestamp · Views & Metrics Strip (X-native order, cleanly aligned to px-4) */}
+          {isFocal && (
+            <div className="mt-3.5">
+              <div
+                className="pb-3 border-b flex items-center flex-wrap gap-1.5 text-[12.5px]"
+                style={{ borderColor: 'var(--od-border)', color: 'var(--od-text-muted)' }}
+              >
+                <a
+                  href={tweetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline"
+                >
+                  {focalDate}
+                </a>
+                {tweet.viewsCount != null && tweet.viewsCount > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>
+                      <strong style={{ color: 'var(--od-text)' }}>{formatCount(tweet.viewsCount)}</strong>{' '}
+                      {t.views}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {(tweet.retweetCount > 0 ||
+                tweet.quoteCount > 0 ||
+                tweet.likeCount > 0 ||
+                (tweet.bookmarkCount ?? 0) > 0) && (
+                <div
+                  className="py-2.5 border-b flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]"
+                  style={{ borderColor: 'var(--od-border)', color: 'var(--od-text-muted)' }}
+                >
+                  {tweet.retweetCount > 0 && (
+                    <span>
+                      <strong style={{ color: 'var(--od-text)' }}>{formatCount(tweet.retweetCount)}</strong>{' '}
+                      Reposts
+                    </span>
+                  )}
+                  {tweet.quoteCount > 0 && (
+                    <span>
+                      <strong style={{ color: 'var(--od-text)' }}>{formatCount(tweet.quoteCount)}</strong>{' '}
+                      Quotes
+                    </span>
+                  )}
+                  {tweet.likeCount > 0 && (
+                    <span>
+                      <strong style={{ color: 'var(--od-text)' }}>{formatCount(tweet.likeCount)}</strong>{' '}
+                      Likes
+                    </span>
+                  )}
+                  {tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (
+                    <span>
+                      <strong style={{ color: 'var(--od-text)' }}>{formatCount(tweet.bookmarkCount)}</strong>{' '}
+                      Bookmarks
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Action bar (X/Twitter tactile halos & burst animations) */}
-          <div className="mt-2 flex items-center justify-between gap-1 max-w-[390px]" style={{ color: 'var(--od-text-muted)' }}>
+          <div
+            className={
+              isFocal
+                ? 'py-1.5 flex items-center justify-around'
+                : 'mt-2 flex items-center justify-between gap-1 max-w-[390px]'
+            }
+            style={{ color: 'var(--od-text-muted)' }}
+          >
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 openComposer({ mode: 'reply', replyTo: tweet });
               }}
-              className="group/btn flex items-center gap-0.5 text-xs hover:text-sky-400 transition-colors cursor-pointer -ml-1.5"
+              className={`group/btn flex items-center gap-0.5 text-xs hover:text-sky-400 transition-colors cursor-pointer ${
+                isFocal ? '' : '-ml-1.5'
+              }`}
               title={t.replyAction}
             >
-              <span className="p-1.5 rounded-full group-hover/btn:bg-sky-500/15 transition-colors">
-                <MessageCircle className="w-3.5 h-3.5" />
+              <span className={`${isFocal ? 'p-2' : 'p-1.5'} rounded-full group-hover/btn:bg-sky-500/15 transition-colors`}>
+                <MessageCircle className={isFocal ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
               </span>
-              <span className="tabular-nums">{formatCount(tweet.replyCount)}</span>
+              {!isFocal && <span className="tabular-nums">{formatCount(tweet.replyCount)}</span>}
+              {isFocal && tweet.replyCount > 0 && (
+                <span className="tabular-nums">{formatCount(tweet.replyCount)}</span>
+              )}
             </button>
 
             <button
@@ -840,18 +995,22 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
               style={{ color: tweet.retweeted ? 'var(--od-retweet)' : undefined }}
               title={t.repostAction}
             >
-              <span className="relative p-1.5 rounded-full group-hover/btn:bg-emerald-500/15 transition-colors">
+              <span className={`relative ${isFocal ? 'p-2' : 'p-1.5'} rounded-full group-hover/btn:bg-emerald-500/15 transition-colors`}>
                 <Repeat2
                   key={repostAnimKey}
-                  className={`w-3.5 h-3.5 ${repostAnimKey > 0 && tweet.retweeted ? 'od-anim-repost' : ''}`}
+                  className={`${isFocal ? 'w-4 h-4' : 'w-3.5 h-3.5'} ${
+                    repostAnimKey > 0 && tweet.retweeted ? 'od-anim-repost' : ''
+                  }`}
                 />
               </span>
-              <span
-                key={`rt-${repostAnimKey}`}
-                className={`tabular-nums ${repostAnimKey > 0 ? 'od-anim-count' : ''}`}
-              >
-                {formatCount(tweet.retweetCount)}
-              </span>
+              {!isFocal && (
+                <span
+                  key={`rt-${repostAnimKey}`}
+                  className={`tabular-nums ${repostAnimKey > 0 ? 'od-anim-count' : ''}`}
+                >
+                  {formatCount(tweet.retweetCount)}
+                </span>
+              )}
             </button>
 
             <button
@@ -863,10 +1022,10 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
               className="group/btn flex items-center gap-0.5 text-xs hover:text-sky-400 transition-colors cursor-pointer"
               title={t.quoteAction}
             >
-              <span className="p-1.5 rounded-full group-hover/btn:bg-sky-500/15 transition-colors">
-                <Quote className="w-3.5 h-3.5" />
+              <span className={`${isFocal ? 'p-2' : 'p-1.5'} rounded-full group-hover/btn:bg-sky-500/15 transition-colors`}>
+                <Quote className={isFocal ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
               </span>
-              <span className="tabular-nums">{formatCount(tweet.quoteCount)}</span>
+              {!isFocal && <span className="tabular-nums">{formatCount(tweet.quoteCount)}</span>}
             </button>
 
             <button
@@ -876,7 +1035,7 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
               style={{ color: tweet.liked ? 'var(--od-like)' : undefined }}
               title={t.likeAction}
             >
-              <span className="relative p-1.5 rounded-full group-hover/btn:bg-rose-500/15 transition-colors">
+              <span className={`relative ${isFocal ? 'p-2' : 'p-1.5'} rounded-full group-hover/btn:bg-rose-500/15 transition-colors`}>
                 {likeBurstKey > 0 && tweet.liked && (
                   <React.Fragment key={likeBurstKey}>
                     <span className="od-like-ring-burst" />
@@ -896,20 +1055,22 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
                 )}
                 <Heart
                   key={`h-${likeBurstKey}`}
-                  className={`w-3.5 h-3.5 transition-transform ${tweet.liked ? 'fill-current' : ''} ${
-                    likeBurstKey > 0 && tweet.liked ? 'od-anim-like' : ''
-                  }`}
+                  className={`${isFocal ? 'w-4 h-4' : 'w-3.5 h-3.5'} transition-transform ${
+                    tweet.liked ? 'fill-current' : ''
+                  } ${likeBurstKey > 0 && tweet.liked ? 'od-anim-like' : ''}`}
                 />
               </span>
-              <span
-                key={`lk-${likeBurstKey}`}
-                className={`tabular-nums ${likeBurstKey > 0 ? 'od-anim-count' : ''}`}
-              >
-                {formatCount(tweet.likeCount)}
-              </span>
+              {!isFocal && (
+                <span
+                  key={`lk-${likeBurstKey}`}
+                  className={`tabular-nums ${likeBurstKey > 0 ? 'od-anim-count' : ''}`}
+                >
+                  {formatCount(tweet.likeCount)}
+                </span>
+              )}
             </button>
 
-            {settings.showViewsCount && tweet.viewsCount != null && tweet.viewsCount > 0 && (
+            {!isFocal && settings.showViewsCount && tweet.viewsCount != null && tweet.viewsCount > 0 && (
               <span
                 className="flex items-center gap-1 text-[11px] py-1 px-1 tabular-nums"
                 title={t.views}
@@ -926,15 +1087,15 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
               style={{ color: tweet.bookmarked ? 'var(--od-bookmark)' : undefined }}
               title={t.bookmarkAction}
             >
-              <span className="relative p-1.5 rounded-full group-hover/btn:bg-amber-500/15 transition-colors">
+              <span className={`relative ${isFocal ? 'p-2' : 'p-1.5'} rounded-full group-hover/btn:bg-amber-500/15 transition-colors`}>
                 <Bookmark
                   key={bookmarkAnimKey}
-                  className={`w-3.5 h-3.5 ${tweet.bookmarked ? 'fill-current' : ''} ${
+                  className={`${isFocal ? 'w-4 h-4' : 'w-3.5 h-3.5'} ${tweet.bookmarked ? 'fill-current' : ''} ${
                     bookmarkAnimKey > 0 && tweet.bookmarked ? 'od-anim-bookmark' : ''
                   }`}
                 />
               </span>
-              {tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (
+              {!isFocal && tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (
                 <span
                   key={`bm-${bookmarkAnimKey}`}
                   className={`tabular-nums ${bookmarkAnimKey > 0 ? 'od-anim-count' : ''}`}

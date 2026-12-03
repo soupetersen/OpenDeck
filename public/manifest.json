@@ -1,7 +1,7 @@
 {
   "name": "OpenDeck",
   "description": "Modern, open-source TweetDeck replacement for X/Twitter with draggable columns, clean UI, and zero external dependencies.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "manifest_version": 3,
   "homepage_url": "https://github.com/soupetersen/OpenDeck",
   "permissions": [

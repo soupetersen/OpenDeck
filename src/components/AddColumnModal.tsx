@@ -66,44 +66,44 @@ export const AddColumnModal: React.FC = () => {
     {
       type: 'home-following' as const,
       title: t.colHomeFollowing,
-      desc: 'Timeline cronológica de quem você segue',
+      desc: 'Chronological timeline of accounts you follow',
       icon: <Home className="w-5 h-5" />,
     },
     {
       type: 'home-foryou' as const,
       title: t.colHomeForYou,
-      desc: 'Feed algorítmico recomendado do X',
+      desc: 'Algorithmic recommended feed from X',
       icon: <Sparkles className="w-5 h-5" />,
     },
     {
       type: 'notifications' as const,
       title: t.colNotifications,
-      desc: 'Curtidas, reposts, seguidores e respostas',
+      desc: 'Likes, reposts, followers, and replies',
       icon: <Bell className="w-5 h-5" />,
     },
     {
       type: 'mentions' as const,
       title: t.colMentions,
-      desc: 'Todos os posts que mencionam sua conta',
+      desc: 'All posts mentioning your account',
       icon: <AtSign className="w-5 h-5" />,
     },
     {
       type: 'bookmarks' as const,
       title: t.colBookmarks,
-      desc: 'Seus posts salvos para ler depois',
+      desc: 'Your saved posts to read later',
       icon: <Bookmark className="w-5 h-5" />,
     },
     {
       type: 'explore' as const,
       title: t.colExplore,
-      desc: 'Assuntos do momento em tempo real',
+      desc: 'Real-time trending topics',
       icon: <Compass className="w-5 h-5" />,
     },
   ];
 
   const handleAddAndClose = (fn: () => void, label: string) => {
     fn();
-    pushToast(`Coluna "${label}" adicionada`, 'success');
+    pushToast(`Added "${label}" column`, 'success');
     setOpen(false);
   };
 
@@ -139,12 +139,12 @@ export const AddColumnModal: React.FC = () => {
         <div className="px-5 pt-3 flex gap-1.5 border-b pb-3 overflow-x-auto" style={{ borderColor: 'var(--od-border)' }}>
           {(
             [
-              ['quick', 'Principais'],
+              ['quick', 'Quick'],
               ['search', t.colSearch],
               ['user', t.colUser],
-              ['lists', 'Listas'],
+              ['lists', 'Lists'],
               ['community', t.colCommunity],
-              ['topics', 'Tópicos (For You)'],
+              ['topics', 'Topics (For You)'],
             ] as [Tab, string][]
           ).map(([id, label]) => (
             <button
@@ -219,7 +219,7 @@ export const AddColumnModal: React.FC = () => {
             >
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
-                  Termo de busca, hashtag ou operador (ex.: `react lang:pt min_faves:20`)
+                  Search query, hashtag, or operator (e.g., `react lang:en min_faves:20`)
                 </label>
                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl border" style={{ borderColor: 'var(--od-border-strong)' }}>
                   <Search className="w-4 h-4" style={{ color: 'var(--od-text-muted)' }} />
@@ -227,7 +227,7 @@ export const AddColumnModal: React.FC = () => {
                     autoFocus
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Ex: #OpenDeck, from:elonmusk, AI..."
+                    placeholder="e.g. #OpenDeck, from:elonmusk, AI..."
                     className="flex-1 bg-transparent outline-none text-sm"
                     style={{ color: 'var(--od-text)' }}
                   />
@@ -258,7 +258,7 @@ export const AddColumnModal: React.FC = () => {
                 className="w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
                 style={{ backgroundColor: 'var(--od-accent)' }}
               >
-                Adicionar Coluna de Busca
+                Add Search Column
               </button>
             </form>
           )}
@@ -283,7 +283,7 @@ export const AddColumnModal: React.FC = () => {
             >
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
-                  Nome de usuário (@handle)
+                  Username (@handle)
                 </label>
                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl border" style={{ borderColor: 'var(--od-border-strong)' }}>
                   <UserIcon className="w-4 h-4" style={{ color: 'var(--od-text-muted)' }} />
@@ -291,7 +291,7 @@ export const AddColumnModal: React.FC = () => {
                     autoFocus
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="@usuario"
+                    placeholder="@username"
                     className="flex-1 bg-transparent outline-none text-sm"
                     style={{ color: 'var(--od-text)' }}
                   />
@@ -303,7 +303,7 @@ export const AddColumnModal: React.FC = () => {
                 className="w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
                 style={{ backgroundColor: 'var(--od-accent)' }}
               >
-                Adicionar Coluna de Perfil
+                Add Profile Column
               </button>
             </form>
           )}
@@ -316,7 +316,7 @@ export const AddColumnModal: React.FC = () => {
                 </div>
               ) : lists.length === 0 ? (
                 <div className="py-8 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
-                  Nenhuma lista encontrada nesta conta.
+                  No lists found on this account.
                 </div>
               ) : (
                 lists.map((list) => (
@@ -353,7 +353,7 @@ export const AddColumnModal: React.FC = () => {
                     </div>
                     {list.memberCount != null && (
                       <span className="text-[11px] shrink-0" style={{ color: 'var(--od-text-muted)' }}>
-                        {list.memberCount} membros
+                        {list.memberCount} members
                       </span>
                     )}
                   </button>
@@ -371,7 +371,7 @@ export const AddColumnModal: React.FC = () => {
                 if (!raw) return;
                 const match = raw.match(/communities\/(\d+)/i);
                 const commId = match ? match[1] : raw.replace(/\D/g, '') || raw;
-                const title = communityTitle.trim() || `Comunidade ${commId}`;
+                const title = communityTitle.trim() || `Community ${commId}`;
                 handleAddAndClose(
                   () =>
                     addColumn({
@@ -386,7 +386,7 @@ export const AddColumnModal: React.FC = () => {
             >
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
-                  URL ou ID da Comunidade do X
+                  X Community URL or ID
                 </label>
                 <div className="flex items-center gap-2 px-3 py-2 rounded-xl border" style={{ borderColor: 'var(--od-border-strong)' }}>
                   <Users className="w-4 h-4" style={{ color: 'var(--od-text-muted)' }} />
@@ -394,7 +394,7 @@ export const AddColumnModal: React.FC = () => {
                     autoFocus
                     value={communityInput}
                     onChange={(e) => setCommunityInput(e.target.value)}
-                    placeholder="https://x.com/i/communities/1493446837214187523 ou ID"
+                    placeholder="https://x.com/i/communities/1493446837214187523 or ID"
                     className="flex-1 bg-transparent outline-none text-sm"
                     style={{ color: 'var(--od-text)' }}
                   />
@@ -402,12 +402,12 @@ export const AddColumnModal: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--od-text-secondary)' }}>
-                  Nome da coluna (opcional)
+                  Column title (optional)
                 </label>
                 <input
                   value={communityTitle}
                   onChange={(e) => setCommunityTitle(e.target.value)}
-                  placeholder="Ex.: Frontend Brasil"
+                  placeholder="e.g. Frontend Developers"
                   className="w-full px-3 py-2 rounded-xl border bg-transparent outline-none text-sm"
                   style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
                 />
@@ -418,7 +418,7 @@ export const AddColumnModal: React.FC = () => {
                 className="w-full py-2.5 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
                 style={{ backgroundColor: 'var(--od-accent)' }}
               >
-                Adicionar Coluna de Comunidade
+                Add Community Column
               </button>
             </form>
           )}
@@ -428,7 +428,7 @@ export const AddColumnModal: React.FC = () => {
               <input
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value)}
-                placeholder="Filtrar tópicos (ex.: AI, Soccer, Tech, Gaming)..."
+                placeholder="Filter topics (e.g. AI, Soccer, Tech, Gaming)..."
                 className="w-full px-3 py-2 rounded-xl border bg-transparent outline-none text-xs"
                 style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
               />

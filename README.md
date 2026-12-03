@@ -1,93 +1,104 @@
 # OpenDeck
 
-**OpenDeck** é um fork completamente modernizado do [OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck) que substitui o bundle legado minificado de 2022 por uma interface web moderna em **React 19 + TypeScript + Vite + Tailwind CSS v4**, rodando 100% localmente dentro da extensão em `https://x.com/i/tweetdeck`.
+[🇺🇸 English](README.md) · [🇧🇷 Português (BR)](README.pt-BR.md)
 
-## Principais Melhorias em Relação ao OldTweetDeck
-
-- **UI 100% Moderna & Fluida**:
-  - **Arrastar e soltar colunas** (`@dnd-kit`) pelo cabeçalho para reordenar livremente.
-  - **Redimensionamento individual de largura** arrastando a borda direita de cada coluna (ou usando presets `S / M / L / XL`).
-  - **Timelines virtualizadas** (`@tanstack/react-virtual`) para suportar centenas de posts em múltiplas colunas sem travar.
-  - **3 Temas integrados**: Escuro (Dim), AMOLED (Preto puro) e Claro, com densidade e tamanho de fonte configuráveis.
-  - **Proteção contra conflitos de CSS e RTL**: isola os estilos da interface e força `dir="ltr"`, resolvendo os bugs #581, #582 e #554.
-- **Recursos Modernos do X (2025–2026)**:
-  - **Artigos do X (X Articles)**: renderiza cards de artigos com modal leitor completo dentro do OpenDeck.
-  - **Enquetes interativas (Polls)**: renderiza opções, permite votar direto da coluna e exibe barras de porcentagem animadas.
-  - **Comunidades do X**: nova coluna de Comunidades (cole URL ou ID) + badge clicável nos posts.
-  - **Contagens de Visualizações (Views) e Salvos (Bookmarks)** + selo de **post editado** + botão **"Ver citações"** (`quoted_tweet_id:`).
-  - **Note Tweets recolhíveis**: posts longos são recolhidos automaticamente com botão *"Mostrar mais / Mostrar menos"* (#497).
-  - **Tradução automática no viewport**: traduz posts em idiomas estrangeiros automaticamente com cache em memória (#542).
-- **Mais Tipos de Colunas & Power User**:
-  - **Seguindo (Following)**, **Para Você (For You)**, **Tópicos algorítmicos**, **Comunidades**, **Notificações**, **Menções**, **Busca** (Latest / Top / Media / People), **Listas** (com gerenciador de membros inline #548/#533), **Perfis**, **Itens Salvos (Bookmarks)** e **Explorar / Trends**.
-  - **Silenciamento global real**: palavras e `@usuários` silenciados (ou bloqueados) filtram posts principais, RTs, respostas **e citações** (#131, #197, #387, #427).
-  - **Alertas por coluna**: sons sintetizados via Web Audio (`Chime`, `Pop`, `Ping`) + notificações desktop compatíveis com Windows 11 (#221, #381, #338).
-  - **Domínio configurável ao copiar links**: `x.com`, `fixupx.com`, `fxtwitter.com` ou `vxtwitter.com` (#212).
-  - **Player de vídeo moderno (HTML5 + HLS.js)**: resolve a quebra de reprodução de vídeos (#563) e inclui Lightbox de imagens com zoom.
-  - **Composer completo**: threads encadeadas, **Ctrl+V** para colar imagens da área de transferência, barra de progresso de upload (#534), ALT text, reply, quote, emojis e rascunhos locais.
-  - **Atalhos de teclado**: `N` (novo post), `A` (adicionar coluna), `R` (atualizar tudo), `,` (configurações), `?` (atalhos), `Esc` (fechar).
-- **Zero Dependências Externas, Proteção contra Rate Limit & Auto-Cura**:
-  - Remove downloads remotos do GitHub (~7 MB por abertura), remove `oldtd.org` e remove `tweetdeck.dimden.dev`.
-  - **Solver local em sandbox MV3** (`public/solver.html`) suportando tanto o client Webpack quanto o novo client Vite do X (#537).
-  - **Autodescoberta de GraphQL Query IDs** com cache local e recuperação automática em 404.
-  - **Modo Economia de Rate Limit** (#517, #495, #487): pausa polling automaticamente após 3 min de inatividade + telemetria em tempo real de `req/min` + backoff exponencial em 429.
-  - **Diagnóstico claro de conexão**: substitui `TD.core.defer.XMLHttpRequestError()` por detalhes acionáveis e botão de sincronização de cookies.
-  - **Migração fácil**: importa diretamente o `OTDState.json` do OldTweetDeck antigo!
+**OpenDeck** is a completely modernized fork of [OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck) that replaces the legacy 2022 minified bundle with a fast, modern web UI built on **React 19 + TypeScript + Vite + Tailwind CSS v4**, running 100% locally inside a Manifest V3 browser extension on `https://x.com/i/tweetdeck`.
 
 ---
 
-## Como Funcionam as Atualizações?
+## Highlights & Improvements over OldTweetDeck
 
-1. **Mudanças na API do X (automático em tempo real)**:
-   - Quando o X rotaciona Query IDs GraphQL ou muda o desafio `x-client-transaction-id`, o OpenDeck extrai os novos hashes e chaves direto do bundle ativo do `x.com` automaticamente — sem precisar reinstalar a extensão.
-2. **Fixes e novidades no código da extensão**:
-   - Por política de segurança do **Manifest V3**, extensões locais carregadas via *"Load unpacked"* não podem baixar e executar código JavaScript remoto automaticamente.
-   - O OpenDeck verifica novas versões no GitHub a cada 6 horas e exibe um aviso discreto na barra lateral quando há atualização.
-   - Para aplicar uma nova versão local:
-     ```bash
-     git pull
-     npm run build
-     ```
-     E clique em **Recarregar extensão** em **Configurações → Atualizações da Extensão** (ou no ícone de recarregar em `chrome://extensions`).
+### Modern, Fluid UI
+- **Drag-and-drop columns** (`@dnd-kit`) by the column header to freely reorder your workspace.
+- **Individual column resizing** by dragging the right edge of any column (or using quick `S / M / L / XL` presets).
+- **Virtualized timelines** (`@tanstack/react-virtual`) keeping 60fps smooth scrolling across many live columns.
+- **3 built-in themes**: Dark (Dim), AMOLED (Pure Black), and Light, plus configurable density and font size.
+- **Zero CSS / RTL bleed**: isolates extension styles from X's native stylesheet and enforces `dir="ltr"` (fixes OldTweetDeck #581, #582, #554).
+
+### Modern X Features (2025–2026)
+- **X Articles**: renders article cards with a built-in full reader modal directly inside OpenDeck.
+- **Interactive Polls**: displays choices, allows voting right from any column, and shows animated percentage bars.
+- **X Communities**: dedicated Community column (paste any Community URL or ID) + clickable community badge on posts.
+- **Views & Bookmarks counts**, **Edited** badge, and **"View quotes"** (`quoted_tweet_id:`) action in the post menu.
+- **Collapsible long Note Tweets**: automatically collapses long posts with a *"Show more / Show less"* toggle (#497).
+- **Viewport auto-translation**: automatically translates foreign-language posts as they scroll into view with in-memory caching (#542).
+
+### Power-User Columns & Controls
+- **Column types**: **Following**, **For You**, **Algorithmic Topics**, **Communities**, **Notifications**, **Mentions**, **Search** (`Latest / Top / Media / People`), **Lists** (with inline List Members viewer/editor #548, #533), **User Profiles**, **Bookmarks**, and **Explore / Trends**.
+- **Per-column filters**: hide reposts, hide replies, media-only, verified-only, minimum likes, and column muted words.
+- **True global mutes**: muted words and `@users` (plus native X muted/blocked accounts) are filtered across main posts, reposts, replies, **and Quote Tweets** (#131, #197, #387, #427).
+- **Per-column alerts**: synthesized Web Audio sound presets (`Chime`, `Pop`, `Ping`) + desktop notifications (#221, #381, #338).
+- **Configurable copy-link domain**: `x.com`, `fixupx.com`, `fxtwitter.com`, or `vxtwitter.com` (#212).
+- **Native HTML5 + HLS.js video player** (fixes #563) and zoomable image lightbox.
+- **Full-featured Composer**: chained threads, **Ctrl+V** clipboard image paste, upload progress bar (#534), ALT text, replies, quote posts, quick emojis, and local drafts.
+- **Keyboard shortcuts**: `N` (new post), `A` (add column), `R` (refresh all), `,` (settings), `?` (shortcuts), `Esc` (close).
+
+### Zero External Dependencies & Reliability
+- Removes all external runtime servers (`oldtd.org`, `tweetdeck.dimden.dev`, and runtime GitHub JS downloads).
+- **Local MV3 sandboxed challenge solver** (`public/solver.html`) supporting both Webpack and Vite X web clients (#537).
+- **Dynamic GraphQL Query ID auto-discovery** from X's live bundle with automatic 404 self-healing.
+- **Rate Limit Saver Mode** (#517, #495, #487): auto-pauses polling after 3 minutes of inactivity, 4x slower polling in background tabs, live `req/min` telemetry, and exponential backoff on HTTP 429.
+- **Actionable connection diagnostics**: replaces `TD.core.defer.XMLHttpRequestError()` with clear error details and one-click cookie sync.
+- **Easy migration**: imports legacy `OTDState.json` exports from OldTweetDeck directly.
 
 ---
 
-## Instalação (Desenvolvimento / Carregar Extensão)
+## Installation
 
-### Pré-requisitos
-- Node.js 20+
+### Option A — Download a Pre-built Release (Easiest)
+1. Go to [**Releases**](https://github.com/soupetersen/OpenDeck/releases/latest) and download:
+   - `OpenDeck-Chrome.zip` for **Chrome, Edge, Brave, Opera, Vivaldi, Arc**
+   - `OpenDeck-Firefox.zip` for **Firefox 128+**
+2. Extract the ZIP archive into a permanent folder.
+3. **Chrome / Edge / Brave**:
+   - Open `chrome://extensions`
+   - Enable **Developer mode**
+   - Click **Load unpacked** and select the extracted folder
+4. Make sure you are signed in on `https://x.com`, then open [**https://x.com/i/tweetdeck**](https://x.com/i/tweetdeck).
 
-### 1. Instalar dependências e compilar
+### Option B — Build from Source
+Requires **Node.js 20+**.
+
 ```bash
+git clone https://github.com/soupetersen/OpenDeck.git
+cd OpenDeck
 npm install
 npm run build
 ```
 
-Isso gera:
-- `dist/` — extensão pronta para **Chrome, Edge, Brave, Opera, Arc** (Manifest V3)
-- `dist-firefox/` — extensão pronta para **Firefox 128+**
+This generates:
+- `dist/` — Chromium Manifest V3 extension
+- `dist-firefox/` — Firefox Manifest V3 extension
 
-### 2. Carregar no Chrome / Edge / Brave
-1. Acesse `chrome://extensions`
-2. Ative o **Modo do desenvolvedor**
-3. Clique em **Carregar sem compactação (Load unpacked)** e selecione a pasta `dist/`
-4. Abra [https://x.com/i/tweetdeck](https://x.com/i/tweetdeck) (já logado em `x.com`)
+Load `dist/` via **Load unpacked** in `chrome://extensions`.
 
-### 3. Modo Preview Local (Desenvolvimento de UI)
-Para testar e iterar na interface rapidamente fora do `x.com` com dados simulados:
+### Local UI Preview Mode (Mock Data)
 ```bash
 npm run dev
 ```
-Abra `http://localhost:5173`.
+Open `http://localhost:5173` to test the UI outside `x.com` with rich mock posts (polls, articles, videos, threads, and communities).
 
-### 4. Empacotar ZIPs de Release & Rodar Testes
+### Tests & Release Packaging
 ```bash
+npm run typecheck
 npm test
 npm run pack
 ```
 
 ---
 
-## Créditos & Licença
+## How Updates Work
 
-Baseado no trabalho original de [dimdenGD/OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck).  
-Distribuído sob licença **MIT**.
+1. **X API rotations (automatic in real time)**:
+   - When X rotates GraphQL Query IDs or updates `x-client-transaction-id`, OpenDeck extracts updated hashes and challenge scripts directly from the live `x.com` bundle automatically — no reinstall needed.
+2. **Extension code updates**:
+   - Under Chrome Manifest V3 security rules, unpacked local extensions cannot silently execute remotely downloaded JS.
+   - OpenDeck checks GitHub Releases every 6 hours and shows a subtle update badge in the sidebar when a new release is available.
+   - Replace the folder with the new release (or run `git pull && npm run build`) and click **Reload extension** in **Settings → Extension Updates** (or reload it in `chrome://extensions`).
+
+---
+
+## Credits & License
+
+Forked from and inspired by [dimdenGD/OldTweetDeck](https://github.com/dimdenGD/OldTweetDeck).  
+Licensed under the **MIT License**.

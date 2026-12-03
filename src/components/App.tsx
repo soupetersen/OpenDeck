@@ -81,10 +81,10 @@ export const App: React.FC = () => {
             <Loader2 className="w-5 h-5 text-white animate-spin" />
           </div>
           <div className="text-sm font-semibold" style={{ color: 'var(--od-text)' }}>
-            Inicializando OpenDeck...
+            Initializing OpenDeck...
           </div>
           <div className="text-xs" style={{ color: 'var(--od-text-muted)' }}>
-            Conectando sessão e preparando solver local
+            Connecting session and preparing local challenge solver
           </div>
         </div>
       )}

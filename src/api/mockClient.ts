@@ -20,7 +20,7 @@ const USERS: Record<string, User> = {
     avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=soupetersen&backgroundColor=0ea5e9',
     bannerUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=900&q=80',
     bio: 'Building OpenDeck — a fast, modern open-source deck for X.',
-    location: 'Brasil',
+    location: 'Brazil',
     verified: true,
     verifiedType: 'Blue',
     protected: false,
@@ -35,7 +35,7 @@ const USERS: Record<string, User> = {
     screenName: 'marinacosta_dev',
     avatarUrl: 'https://api.dicebear.com/9.x/avataaars/svg?seed=marina&backgroundColor=6366f1',
     bio: 'Staff Frontend Engineer • React, TypeScript & Web Performance',
-    location: 'São Paulo, BR',
+    location: 'San Francisco, CA',
     verified: true,
     verifiedType: 'Blue',
     protected: false,
@@ -73,10 +73,10 @@ const USERS: Record<string, User> = {
   },
   news: {
     id: '10005',
-    name: 'Tech Radar BR',
-    screenName: 'techradarbr',
+    name: 'Tech Radar Daily',
+    screenName: 'techradardaily',
     avatarUrl: 'https://api.dicebear.com/9.x/shapes/svg?seed=techradar&backgroundColor=f59e0b',
-    bio: 'Notícias de tecnologia, hardware, Linux e web em tempo real.',
+    bio: 'Real-time tech, hardware, Linux, and web platform news.',
     verified: true,
     verifiedType: 'Blue',
     protected: false,
@@ -108,7 +108,7 @@ let MOCK_TWEETS: Tweet[] = [
   {
     id: '20001',
     conversationId: '20001',
-    text: 'Acabei de testar o novo OpenDeck com colunas arrastáveis, redimensionamento livre na borda e player de vídeo nativo. A diferença de velocidade comparada ao bundle legado de 2022 é absurda! #OpenDeck #React',
+    text: 'Just tried the new OpenDeck with drag-and-drop columns, edge resizing, and a native HTML5/HLS video player. The speed difference compared to the legacy 2022 bundle is night and day! #OpenDeck #React',
     createdAt: minsAgo(3),
     user: USERS.dev,
     media: [
@@ -117,14 +117,14 @@ let MOCK_TWEETS: Tweet[] = [
         type: 'photo',
         url: 'https://t.co/mock1',
         previewUrl: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=900&q=80',
-        altText: 'Tela de código com interface moderna escura',
+        altText: 'Code editor showing a modern dark interface',
         width: 1200,
         height: 800,
       },
     ],
     entities: { urls: [], hashtags: ['OpenDeck', 'React'], mentions: [], symbols: [] },
     quotedTweet: QUOTED_TWEET,
-    community: { id: 'comm-frontend-br', name: 'Frontend & React Brasil' },
+    community: { id: 'comm-frontend-dev', name: 'Frontend & React Devs' },
     isEdited: true,
     replyCount: 14,
     retweetCount: 38,
@@ -135,12 +135,12 @@ let MOCK_TWEETS: Tweet[] = [
     liked: true,
     retweeted: false,
     bookmarked: true,
-    lang: 'pt',
+    lang: 'en',
   },
   {
     id: '20002',
     conversationId: '20002',
-    text: 'Dica rápida de UX para dashboards multi-coluna (Note Tweet longo para testar colapso):\n\n1. Arraste qualquer coluna pelo cabeçalho para reordenar livremente\n2. Arraste a borda direita para ajustar a largura individual em pixels\n3. Use filtros por coluna para esconder RTs, silenciar palavras ou ver só mídia\n4. Ative alertas sonoros ou notificações desktop apenas nas colunas críticas\n5. Use Ctrl+V no compositor para colar imagens direto da área de transferência\n6. Pressione "?" para ver todos os atalhos de teclado ⌨️\n\nTudo roda 100% localmente no seu navegador sem depender de servidores de terceiros.',
+    text: 'Quick UX tips for multi-column dashboards (long Note Tweet to test collapse/expand):\n\n1. Drag any column by its header handle to reorder freely\n2. Drag the right edge to adjust width per column in pixels\n3. Use per-column filters to hide reposts, mute keywords, or show media only\n4. Enable sound alerts or desktop notifications only on critical columns\n5. Use Ctrl+V in the composer to paste images straight from your clipboard\n6. Press "?" to see all keyboard shortcuts ⌨️\n\nEverything runs 100% locally in your browser with zero third-party servers.',
     createdAt: minsAgo(14),
     user: USERS.design,
     media: [],
@@ -149,9 +149,9 @@ let MOCK_TWEETS: Tweet[] = [
       cardUri: 'card://mock-poll-20002',
       cardName: 'poll3choice_text_only',
       choices: [
-        { index: 1, label: 'AMOLED (Preto puro)', votes: 612 },
-        { index: 2, label: 'Escuro (Dim)', votes: 438 },
-        { index: 3, label: 'Claro (Light)', votes: 94 },
+        { index: 1, label: 'AMOLED (Pure Black)', votes: 612 },
+        { index: 2, label: 'Dim (Dark Slate)', votes: 438 },
+        { index: 3, label: 'Light', votes: 94 },
       ],
       totalVotes: 1144,
       endsAt: new Date(now + 18 * 3600_000).toISOString(),
@@ -167,7 +167,7 @@ let MOCK_TWEETS: Tweet[] = [
     retweeted: true,
     bookmarked: false,
     isNoteTweet: true,
-    lang: 'pt',
+    lang: 'en',
   },
   {
     id: '20003',
@@ -191,13 +191,13 @@ let MOCK_TWEETS: Tweet[] = [
     },
     article: {
       id: 'article-20003',
-      title: 'Como reconstruímos o TweetDeck do zero em React 19 + MV3 local',
-      previewText: 'Um mergulho técnico em virtualização de colunas, auto-cura de Query IDs GraphQL e solver sandboxed 100% offline.',
+      title: 'How we rebuilt TweetDeck from scratch in React 19 + local MV3',
+      previewText: 'A technical deep dive into column virtualization, self-healing GraphQL Query IDs, and a 100% offline sandboxed solver.',
       coverImageUrl: 'https://images.unsplash.com/photo-1618401471353-b98afee0b2eb?w=900&q=80',
       paragraphs: [
-        'Em 2022, a versão clássica do TweetDeck congelou no tempo com um bundle minificado em jQuery e Flight.js. Com a migração do X para GraphQL e o desafio x-client-transaction-id, manter remendos externos ficou cada vez mais frágil.',
-        'O OpenDeck substitui toda a camada de interface por React 19, Tailwind v4 e @tanstack/react-virtual, mantendo cada coluna suave a 60fps mesmo com milhares de posts carregados.',
-        'Além disso, o motor de descoberta dinâmica extrai os Query IDs mais recentes direto do bundle ativo do x.com, enquanto o solver roda em uma página sandboxed local da extensão — zero dependência de servidores terceiros.',
+        'In 2022, the classic TweetDeck web app froze in time as a minified jQuery + Flight.js bundle. As X migrated to GraphQL and introduced the x-client-transaction-id challenge, keeping external patches alive became increasingly fragile.',
+        'OpenDeck replaces the entire UI layer with React 19, Tailwind CSS v4, and @tanstack/react-virtual, keeping every column smooth at 60fps even with thousands of loaded posts.',
+        'Its dynamic discovery engine extracts fresh Query IDs directly from x.com live bundles, while the challenge solver runs in a local sandboxed extension page — zero dependency on third-party servers.',
       ],
       url: 'https://x.com/i/article/article-20003',
     },
@@ -215,7 +215,7 @@ let MOCK_TWEETS: Tweet[] = [
   {
     id: '20004',
     conversationId: '20004',
-    text: 'Olha que visual limpo de galeria com 2 fotos lado a lado e lightbox com zoom ao clicar 👇 #UI #Design',
+    text: 'Check out this clean 2-photo side-by-side gallery with click-to-zoom lightbox 👇 #UI #Design',
     createdAt: minsAgo(45),
     user: USERS.news,
     retweetedBy: USERS.dev,
@@ -226,14 +226,14 @@ let MOCK_TWEETS: Tweet[] = [
         type: 'photo',
         url: 'https://t.co/mock2',
         previewUrl: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=800&q=80',
-        altText: 'Workspace minimalista com monitores',
+        altText: 'Minimalist workspace with monitors',
       },
       {
         id: 'm3',
         type: 'photo',
         url: 'https://t.co/mock3',
         previewUrl: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800&q=80',
-        altText: 'Laptop exibindo código moderno',
+        altText: 'Laptop displaying modern code',
       },
     ],
     entities: { urls: [], hashtags: ['UI', 'Design'], mentions: [], symbols: [] },
@@ -245,12 +245,12 @@ let MOCK_TWEETS: Tweet[] = [
     liked: false,
     retweeted: false,
     bookmarked: false,
-    lang: 'pt',
+    lang: 'en',
   },
   {
     id: '20005',
     conversationId: '20005',
-    text: '@soupetersen Cara, o suporte a temas Dim / AMOLED / Light e a importação direta do OTDState.json do OldTweetDeck antigo salvaram minhas 7 colunas! 🙌',
+    text: '@soupetersen Dim / AMOLED / Light theme support and direct OTDState.json import from legacy OldTweetDeck just saved all 7 of my columns! 🙌',
     createdAt: minsAgo(62),
     user: USERS.dev,
     inReplyToTweetId: '19999',
@@ -258,8 +258,8 @@ let MOCK_TWEETS: Tweet[] = [
     media: [],
     entities: { urls: [], hashtags: [], mentions: ['soupetersen'], symbols: [] },
     communityNote: {
-      title: 'Nota da comunidade',
-      text: 'O OpenDeck suporta importação de arquivos OTDState.json exportados do OldTweetDeck v4.x e converte automaticamente colunas de Home, Listas, Buscas e Perfis.',
+      title: 'Community Note',
+      text: 'OpenDeck supports importing OTDState.json files exported from OldTweetDeck v4.x and automatically migrates Home, Lists, Searches, and User columns.',
     },
     replyCount: 3,
     retweetCount: 7,
@@ -269,12 +269,12 @@ let MOCK_TWEETS: Tweet[] = [
     liked: true,
     retweeted: false,
     bookmarked: false,
-    lang: 'pt',
+    lang: 'en',
   },
   {
     id: '20006',
     conversationId: '20006',
-    text: 'Teste de reprodução de vídeo nativo HTML5 dentro da coluna — agora com controles modernos, mudo por padrão e tela cheia sem travar (corrigindo a issue #563).',
+    text: 'Native HTML5 video playback inside columns — with modern controls, muted by default, and smooth fullscreen support (fixing legacy issue #563).',
     createdAt: minsAgo(80),
     user: USERS.news,
     media: [
@@ -296,14 +296,14 @@ let MOCK_TWEETS: Tweet[] = [
     liked: false,
     retweeted: false,
     bookmarked: false,
-    lang: 'pt',
+    lang: 'en',
   },
 ];
 
 const MOCK_LISTS: TwitterList[] = [
-  { id: 'list-1', name: 'Frontend & React', description: 'Engenheiros web, React, TypeScript e CSS', memberCount: 48, subscriberCount: 120, ownerScreenName: 'soupetersen' },
-  { id: 'list-2', name: 'IA & Open Source', description: 'Modelos abertos, ferramentas e pesquisa', memberCount: 72, subscriberCount: 340, ownerScreenName: 'soupetersen' },
-  { id: 'list-3', name: 'Notícias Tech BR', description: 'Acompanhamento em tempo real', memberCount: 31, subscriberCount: 85, ownerScreenName: 'soupetersen' },
+  { id: 'list-1', name: 'Frontend & React', description: 'Web engineers, React, TypeScript & CSS', memberCount: 48, subscriberCount: 120, ownerScreenName: 'soupetersen' },
+  { id: 'list-2', name: 'AI & Open Source', description: 'Open models, dev tools, and research', memberCount: 72, subscriberCount: 340, ownerScreenName: 'soupetersen' },
+  { id: 'list-3', name: 'Tech News', description: 'Real-time industry tracking', memberCount: 31, subscriberCount: 85, ownerScreenName: 'soupetersen' },
 ];
 
 const MOCK_LIST_MEMBERS: Record<string, User[]> = {
@@ -313,12 +313,12 @@ const MOCK_LIST_MEMBERS: Record<string, User[]> = {
 };
 
 const MOCK_TRENDS: TrendItem[] = [
-  { name: '#OpenDeck', query: '#OpenDeck', tweetVolume: 18400, category: 'Tecnologia' },
-  { name: 'React 19', query: 'React 19', tweetVolume: 42100, category: 'Programação' },
+  { name: '#OpenDeck', query: '#OpenDeck', tweetVolume: 18400, category: 'Technology' },
+  { name: 'React 19', query: 'React 19', tweetVolume: 42100, category: 'Programming' },
   { name: 'Tailwind CSS v4', query: 'Tailwind CSS', tweetVolume: 15900, category: 'Web Dev' },
-  { name: 'TypeScript 5.8', query: 'TypeScript', tweetVolume: 27300, category: 'Tecnologia' },
-  { name: 'Inteligência Artificial', query: 'Inteligência Artificial', tweetVolume: 96500, category: 'Brasil • Assuntos do momento' },
-  { name: 'Open Source', query: 'Open Source', tweetVolume: 33200, category: 'Tecnologia' },
+  { name: 'TypeScript 5.8', query: 'TypeScript', tweetVolume: 27300, category: 'Technology' },
+  { name: 'Artificial Intelligence', query: 'Artificial Intelligence', tweetVolume: 96500, category: 'Trending Worldwide' },
+  { name: 'Open Source', query: 'Open Source', tweetVolume: 33200, category: 'Technology' },
 ];
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -352,7 +352,7 @@ export const mockClient = {
           id: 'n1',
           kind: 'like',
           timestampMs: now - 5 * 60_000,
-          message: 'Marina Costa e outras 12 pessoas curtiram seu post',
+          message: 'Marina Costa and 12 others liked your post',
           actors: [USERS.dev, USERS.design],
           tweet: MOCK_TWEETS[0],
         },
@@ -360,7 +360,7 @@ export const mockClient = {
           id: 'n2',
           kind: 'reply',
           timestampMs: now - 25 * 60_000,
-          message: 'Marina Costa respondeu ao seu post',
+          message: 'Marina Costa replied to your post',
           actors: [USERS.dev],
           tweet: MOCK_TWEETS[4],
         },
@@ -368,7 +368,7 @@ export const mockClient = {
           id: 'n3',
           kind: 'retweet',
           timestampMs: now - 55 * 60_000,
-          message: 'Lucas Ribeiro repostou seu post',
+          message: 'Lucas Ribeiro reposted your post',
           actors: [USERS.design],
           tweet: MOCK_TWEETS[2],
         },
@@ -376,7 +376,7 @@ export const mockClient = {
           id: 'n4',
           kind: 'follow',
           timestampMs: now - 120 * 60_000,
-          message: 'AI Pulse Daily começou a seguir você',
+          message: 'AI Pulse Daily followed you',
           actors: [USERS.ai],
         },
       ],
@@ -452,7 +452,7 @@ export const mockClient = {
       replies: [
         {
           id: `${tweetId}-r1`,
-          text: 'Ficou muito fluido! O drag and drop de colunas funciona super bem até com várias abas abertas.',
+          text: 'Super smooth! Drag-and-drop column reordering works effortlessly even with tons of columns open.',
           createdAt: minsAgo(2),
           user: USERS.design,
           inReplyToTweetId: focal.id,
@@ -469,7 +469,7 @@ export const mockClient = {
         },
         {
           id: `${tweetId}-r2`,
-          text: 'Adorei que não depende mais de servidor externo para o solver e tem modo AMOLED puro!',
+          text: 'Love that it no longer depends on any external solver server and ships with pure AMOLED dark mode!',
           createdAt: minsAgo(1),
           user: USERS.me,
           inReplyToTweetId: focal.id,
@@ -511,7 +511,7 @@ export const mockClient = {
       liked: false,
       retweeted: false,
       bookmarked: false,
-      lang: 'pt',
+      lang: 'en',
     };
     MOCK_TWEETS = [newTweet, ...MOCK_TWEETS];
     return newTweet;
@@ -595,7 +595,7 @@ export const mockClient = {
     await delay(200);
     const t = MOCK_TWEETS.find((x) => x.id === tweetId);
     return {
-      text: `[Tradução Preview] ${t?.text ?? ''}`,
+      text: `[Preview Translation] ${t?.text ?? ''}`,
       sourceLang: t?.lang ?? 'en',
     };
   },

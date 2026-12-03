@@ -131,7 +131,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
         liked: !nextLiked,
         likeCount: Math.max(0, item.likeCount + (nextLiked ? -1 : 1)),
       }));
-      pushToast('Falha ao atualizar curtida', 'error');
+      pushToast('Failed to update like', 'error');
     }
   };
 
@@ -152,7 +152,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
         retweeted: !nextRt,
         retweetCount: Math.max(0, item.retweetCount + (nextRt ? -1 : 1)),
       }));
-      pushToast('Falha ao atualizar repost', 'error');
+      pushToast('Failed to update repost', 'error');
     }
   };
 
@@ -173,7 +173,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
         bookmarked: !nextBm,
         bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? -1 : 1)) : undefined,
       }));
-      pushToast('Falha ao salvar item', 'error');
+      pushToast('Failed to update bookmark', 'error');
     }
   };
 
@@ -199,7 +199,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
       });
       pushToast(t.pollVoted, 'success');
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : 'Erro ao votar na enquete', 'error');
+      pushToast(err instanceof Error ? err.message : 'Failed to vote in poll', 'error');
     } finally {
       setVotingChoice(null);
     }
@@ -210,9 +210,9 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
     try {
       await xClient.deleteTweet(targetId);
       removeTweetGlobally(targetId);
-      pushToast('Post excluído', 'success');
+      pushToast('Post deleted', 'success');
     } catch {
-      pushToast('Falha ao excluir post', 'error');
+      pushToast('Failed to delete post', 'error');
     }
   };
 
@@ -227,7 +227,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
       const res = await xClient.translateTweet(targetId);
       setTranslation({ text: res.text, lang: res.sourceLang });
     } catch {
-      pushToast('Não foi possível traduzir este post', 'error');
+      pushToast('Could not translate this post', 'error');
     } finally {
       setTranslating(false);
     }
@@ -270,7 +270,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                 communityId: tweet.community!.id,
                 communityName: tweet.community!.name,
               });
-              pushToast(`Coluna "${tweet.community!.name}" adicionada`, 'info');
+              pushToast(`Added "${tweet.community!.name}" column`, 'info');
             }}
           >
             {tweet.community.name}
@@ -414,11 +414,11 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                       setMenuOpen(false);
                       addColumn({
                         type: 'search',
-                        title: `Citações · @${tweet.user.screenName}`,
+                        title: `Quotes · @${tweet.user.screenName}`,
                         searchQuery: `quoted_tweet_id:${targetId}`,
                         searchProduct: 'Latest',
                       });
-                      pushToast('Coluna de citações adicionada', 'info');
+                      pushToast('Quotes column added', 'info');
                     }}
                   >
                     <Search className="w-3.5 h-3.5" />
@@ -512,7 +512,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                             title: `@${handle}`,
                             username: handle,
                           });
-                          pushToast(`Coluna @${handle} adicionada`, 'info');
+                          pushToast(`Added @${handle} column`, 'info');
                         }}
                         className="hover:underline cursor-pointer"
                         style={{ color: 'var(--od-accent)' }}
@@ -534,7 +534,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                             searchQuery: seg.value,
                             searchProduct: 'Latest',
                           });
-                          pushToast(`Coluna de busca "${seg.value}" adicionada`, 'info');
+                          pushToast(`Added search column "${seg.value}"`, 'info');
                         }}
                         className="hover:underline cursor-pointer"
                         style={{ color: 'var(--od-accent)' }}
@@ -791,7 +791,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                 openComposer({ mode: 'reply', replyTo: tweet });
               }}
               className="flex items-center gap-1 text-xs hover:text-sky-400 transition-colors cursor-pointer py-0.5 px-1 -ml-1 rounded"
-              title="Responder"
+              title="Reply"
             >
               <MessageCircle className="w-3.5 h-3.5" />
               <span>{formatCount(tweet.replyCount)}</span>
@@ -802,7 +802,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               onClick={handleRetweet}
               className="flex items-center gap-1 text-xs hover:text-emerald-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
               style={{ color: tweet.retweeted ? 'var(--od-retweet)' : undefined }}
-              title="Repostar"
+              title="Repost"
             >
               <Repeat2 className="w-3.5 h-3.5" />
               <span>{formatCount(tweet.retweetCount)}</span>
@@ -815,7 +815,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
                 openComposer({ mode: 'quote', quoteTweet: tweet });
               }}
               className="flex items-center gap-1 text-xs hover:text-sky-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
-              title="Citar post"
+              title="Quote post"
             >
               <Quote className="w-3.5 h-3.5" />
               <span>{formatCount(tweet.quoteCount)}</span>
@@ -826,7 +826,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               onClick={handleLike}
               className="flex items-center gap-1 text-xs hover:text-rose-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
               style={{ color: tweet.liked ? 'var(--od-like)' : undefined }}
-              title="Curtir"
+              title="Like"
             >
               <Heart className={`w-3.5 h-3.5 ${tweet.liked ? 'fill-current' : ''}`} />
               <span>{formatCount(tweet.likeCount)}</span>
@@ -847,7 +847,7 @@ export const TweetCard: React.FC<TweetCardProps> = ({ tweet, compact = false, is
               onClick={handleBookmark}
               className="flex items-center gap-1 text-xs hover:text-amber-400 transition-colors cursor-pointer py-0.5 px-1 rounded"
               style={{ color: tweet.bookmarked ? 'var(--od-bookmark)' : undefined }}
-              title="Salvar"
+              title="Bookmark"
             >
               <Bookmark className={`w-3.5 h-3.5 ${tweet.bookmarked ? 'fill-current' : ''}`} />
               {tweet.bookmarkCount != null && tweet.bookmarkCount > 0 && (

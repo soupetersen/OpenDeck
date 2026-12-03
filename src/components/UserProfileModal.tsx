@@ -65,7 +65,7 @@ export const UserProfileModal: React.FC = () => {
                     userId: user.id,
                     username: user.screenName,
                   });
-                  pushToast(`Coluna @${user.screenName} adicionada`, 'success');
+                  pushToast(`Column @${user.screenName} added`, 'success');
                   openProfile(null);
                 }}
                 className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
@@ -105,13 +105,13 @@ export const UserProfileModal: React.FC = () => {
               <span className="font-bold" style={{ color: 'var(--od-text)' }}>
                 {formatCount(user.followingCount) || '0'}
               </span>{' '}
-              <span style={{ color: 'var(--od-text-muted)' }}>Seguindo</span>
+              <span style={{ color: 'var(--od-text-muted)' }}>Following</span>
             </div>
             <div>
               <span className="font-bold" style={{ color: 'var(--od-text)' }}>
                 {formatCount(user.followersCount) || '0'}
               </span>{' '}
-              <span style={{ color: 'var(--od-text-muted)' }}>Seguidores</span>
+              <span style={{ color: 'var(--od-text-muted)' }}>Followers</span>
             </div>
             <div>
               <span className="font-bold" style={{ color: 'var(--od-text)' }}>

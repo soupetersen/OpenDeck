@@ -109,7 +109,7 @@ export const DEFAULT_SETTINGS: DeckSettings = {
   theme: 'dim',
   density: 'comfortable',
   fontSize: 'md',
-  language: 'pt-BR',
+  language: 'en',
   defaultColumnWidth: 370,
   defaultRefreshSec: 60,
   slowInBackground: true,

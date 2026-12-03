@@ -53,7 +53,7 @@ export function ListMembersModal() {
       const user = await xClient.addListMember(activeList.listId, clean);
       setMembers((prev) => (prev.some((u) => u.id === user.id) ? prev : [user, ...prev]));
       setHandleInput('');
-      pushToast(`@${user.screenName} adicionado à lista`, 'success');
+      pushToast(`@${user.screenName} added to list`, 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -66,7 +66,7 @@ export function ListMembersModal() {
     try {
       await xClient.removeListMember(activeList.listId, user.id);
       setMembers((prev) => prev.filter((u) => u.id !== user.id));
-      pushToast(`@${user.screenName} removido da lista`, 'info');
+      pushToast(`@${user.screenName} removed from list`, 'info');
     } catch (err) {
       pushToast(err instanceof Error ? err.message : String(err), 'error');
     } finally {
@@ -129,7 +129,7 @@ export function ListMembersModal() {
             style={{ backgroundColor: 'var(--od-accent)' }}
           >
             {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
-            Adicionar
+            Add
           </button>
         </form>
 
@@ -149,7 +149,7 @@ export function ListMembersModal() {
             </div>
           ) : members.length === 0 ? (
             <p className="py-10 text-center text-xs" style={{ color: 'var(--od-text-muted)' }}>
-              Nenhum membro encontrado nesta lista.
+              No members found in this list.
             </p>
           ) : (
             members.map((user) => (
@@ -185,7 +185,7 @@ export function ListMembersModal() {
                   onClick={() => void handleRemove(user)}
                   disabled={removingId === user.id}
                   className="rounded-lg p-1.5 text-red-400/80 hover:bg-red-500/10 hover:text-red-400 cursor-pointer disabled:opacity-40"
-                  title="Remover da lista"
+                  title="Remove from list"
                 >
                   {removingId === user.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                 </button>

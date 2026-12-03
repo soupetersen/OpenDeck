@@ -151,7 +151,7 @@ class XApiClient {
     if (!csrf) {
       throw new XApiError({
         code: 'csrf_missing',
-        message: 'Cookie de sessão (ct0) não encontrado. Faça login em x.com e tente novamente.',
+        message: 'Session cookie (ct0) not found. Please sign in on x.com and retry.',
         endpoint: pathname,
       });
     }
@@ -198,7 +198,7 @@ class XApiClient {
     } catch (err) {
       throw new XApiError({
         code: 'network_error',
-        message: `Erro de rede ao acessar ${parsed.pathname}: ${String(err)}`,
+        message: `Network error accessing ${parsed.pathname}: ${String(err)}`,
         endpoint: parsed.pathname,
       });
     }
@@ -207,7 +207,7 @@ class XApiClient {
       this.recordRateLimit(bucket, res.headers.get('retry-after'));
       throw new XApiError({
         code: 'rate_limited',
-        message: `Limite de requisições atingido (HTTP 429) em ${bucket}.`,
+        message: `Rate limit reached (HTTP 429) on ${bucket}.`,
         status: 429,
         endpoint: parsed.pathname,
         retryAfterMs: (this.rateLimits.get(bucket)?.until ?? Date.now() + 30_000) - Date.now(),
@@ -218,7 +218,7 @@ class XApiClient {
       const text = await res.text().catch(() => '');
       throw new XApiError({
         code: 'no_session',
-        message: `Sessão expirada ou acesso negado (HTTP ${res.status}). Verifique se você está logado em x.com.`,
+        message: `Session expired or access denied (HTTP ${res.status}). Make sure you are signed in on x.com.`,
         status: res.status,
         endpoint: parsed.pathname,
         raw: text.slice(0, 300),
@@ -228,7 +228,7 @@ class XApiClient {
     if (res.status === 404) {
       throw new XApiError({
         code: 'query_outdated',
-        message: `Endpoint GraphQL rotacionado (HTTP 404) em ${bucket}.`,
+        message: `Rotated GraphQL endpoint (HTTP 404) on ${bucket}.`,
         status: 404,
         endpoint: parsed.pathname,
       });
@@ -238,7 +238,7 @@ class XApiClient {
       const text = await res.text().catch(() => '');
       throw new XApiError({
         code: 'api_error',
-        message: `Erro da API do X (HTTP ${res.status}) em ${parsed.pathname}`,
+        message: `X API error (HTTP ${res.status}) on ${parsed.pathname}`,
         status: res.status,
         endpoint: parsed.pathname,
         raw: text.slice(0, 300),
@@ -467,7 +467,7 @@ class XApiClient {
     if (!res) {
       throw new XApiError({
         code: 'api_error',
-        message: `Usuário @${clean} não encontrado.`,
+        message: `User @${clean} not found.`,
         endpoint: 'UserByScreenName',
       });
     }
@@ -725,7 +725,7 @@ class XApiClient {
     if (!res.ok) {
       throw new XApiError({
         code: 'api_error',
-        message: `Não foi possível registrar o voto na enquete (HTTP ${res.status}).`,
+        message: `Could not submit poll vote (HTTP ${res.status}).`,
         status: res.status,
         endpoint: '/v2/capi/passthrough/1',
       });

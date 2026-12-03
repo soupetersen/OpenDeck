@@ -430,9 +430,9 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
                 const granted = await requestDesktopNotificationPermission();
                 if (granted) {
                   updateColumn(column.id, { desktopNotify: true });
-                  pushToast('Notificações desktop ativadas para esta coluna', 'success');
+                  pushToast('Desktop notifications enabled for this column', 'success');
                 } else {
-                  pushToast('Permissão de notificação negada no navegador', 'error');
+                  pushToast('Notification permission denied in browser', 'error');
                 }
               }}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer"

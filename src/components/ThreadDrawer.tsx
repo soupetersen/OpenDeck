@@ -61,9 +61,9 @@ export const ThreadDrawer: React.FC = () => {
       if (created && thread) {
         setThread({ ...thread, replies: [created, ...thread.replies] });
       }
-      pushToast('Resposta enviada!', 'success');
+      pushToast('Reply sent!', 'success');
     } catch {
-      pushToast('Falha ao enviar resposta', 'error');
+      pushToast('Failed to send reply', 'error');
     } finally {
       setSending(false);
     }
@@ -109,7 +109,7 @@ export const ThreadDrawer: React.FC = () => {
                   className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider border-b"
                   style={{ borderColor: 'var(--od-border)', color: 'var(--od-text-muted)' }}
                 >
-                  Respostas ({thread.replies.length})
+                  Replies ({thread.replies.length})
                 </div>
               )}
               {thread?.replies.map((tw) => (

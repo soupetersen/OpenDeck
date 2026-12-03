@@ -57,7 +57,7 @@ export function ArticleModal() {
               onClick={() => openArticle(null)}
               className="rounded-lg p-1.5 hover:bg-white/10 cursor-pointer"
               style={{ color: 'var(--od-text-secondary)' }}
-              aria-label="Fechar"
+              aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
@@ -88,7 +88,7 @@ export function ArticleModal() {
             </div>
           ) : (
             <p className="text-sm" style={{ color: 'var(--od-text-muted)' }}>
-              Abra este artigo no X para ler o conteúdo completo formatado.
+              Open this article on X to read the full formatted content.
             </p>
           )}
         </div>

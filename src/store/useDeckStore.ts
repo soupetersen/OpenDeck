@@ -40,7 +40,7 @@ function makeDefaultColumns(): ColumnConfig[] {
     {
       id: 'col-home-following',
       type: 'home-following',
-      title: 'Seguindo',
+      title: 'Following',
       width: 380,
       refreshIntervalSec: 45,
       paused: false,
@@ -50,7 +50,7 @@ function makeDefaultColumns(): ColumnConfig[] {
     {
       id: 'col-home-foryou',
       type: 'home-foryou',
-      title: 'Para Você',
+      title: 'For You',
       width: 380,
       refreshIntervalSec: 60,
       paused: false,
@@ -60,7 +60,7 @@ function makeDefaultColumns(): ColumnConfig[] {
     {
       id: 'col-notifications',
       type: 'notifications',
-      title: 'Notificações',
+      title: 'Notifications',
       width: 350,
       refreshIntervalSec: 45,
       paused: false,
@@ -70,7 +70,7 @@ function makeDefaultColumns(): ColumnConfig[] {
     {
       id: 'col-explore',
       type: 'explore',
-      title: 'Explorar',
+      title: 'Explore',
       width: 330,
       refreshIntervalSec: 180,
       paused: false,

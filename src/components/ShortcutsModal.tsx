@@ -4,14 +4,14 @@ import { useDeckStore } from '../store/useDeckStore';
 import { getStrings } from '../i18n/strings';
 
 const SHORTCUTS = [
-  ['N', 'Abrir composer (Novo Post)'],
-  ['A', 'Adicionar nova coluna'],
-  ['R', 'Atualizar todas as colunas'],
-  [',', 'Abrir configurações'],
-  ['?', 'Mostrar / ocultar atalhos'],
-  ['Ctrl + Enter', 'Publicar post no composer'],
-  ['Esc', 'Fechar modal / lightbox / thread'],
-  ['← / →', 'Navegar imagens no lightbox'],
+  ['N', 'Open composer (New Post)'],
+  ['A', 'Add new column'],
+  ['R', 'Refresh all columns'],
+  [',', 'Open settings'],
+  ['?', 'Show / hide shortcuts'],
+  ['Ctrl + Enter', 'Publish post in composer'],
+  ['Esc', 'Close modal / lightbox / thread'],
+  ['← / →', 'Navigate images in lightbox'],
 ];
 
 export const ShortcutsModal: React.FC = () => {

@@ -54,13 +54,13 @@ export const DiagnosticsBanner: React.FC<DiagnosticsBannerProps> = ({ error, onR
         >
           <div className="flex items-center gap-1.5 font-sans font-semibold text-[11px]" style={{ color: 'var(--od-text)' }}>
             <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-            Diagnóstico técnico
+            Technical diagnostics
           </div>
-          <div>Código: {error.code}</div>
+          <div>Code: {error.code}</div>
           {error.status && <div>HTTP Status: {error.status}</div>}
           {error.endpoint && <div>Endpoint: {error.endpoint}</div>}
           <div>
-            Solver local: {solverDiag.state}
+            Local solver: {solverDiag.state}
             {solverDiag.error ? ` (${solverDiag.error})` : ''}
           </div>
         </div>

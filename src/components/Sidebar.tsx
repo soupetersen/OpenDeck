@@ -107,7 +107,7 @@ export const Sidebar: React.FC = () => {
                   OpenDeck
                 </div>
                 <div className="text-[10px]" style={{ color: 'var(--od-text-muted)' }}>
-                  {columns.length} {columns.length === 1 ? 'coluna' : 'colunas'}
+                  {columns.length} {columns.length === 1 ? 'column' : 'columns'}
                 </div>
               </div>
             )}
@@ -119,7 +119,7 @@ export const Sidebar: React.FC = () => {
               onClick={() => updateSettings({ sidebarCollapsed: true })}
               className="p-1 rounded-lg hover:bg-white/10 cursor-pointer"
               style={{ color: 'var(--od-text-muted)' }}
-              title="Recolher barra"
+              title="Collapse sidebar"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -132,7 +132,7 @@ export const Sidebar: React.FC = () => {
             onClick={() => updateSettings({ sidebarCollapsed: false })}
             className="w-full py-1 flex justify-center rounded-lg hover:bg-white/10 cursor-pointer"
             style={{ color: 'var(--od-text-muted)' }}
-            title="Expandir barra"
+            title="Expand sidebar"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -171,7 +171,7 @@ export const Sidebar: React.FC = () => {
             type="button"
             onClick={() => {
               triggerRefreshAll();
-              pushToast('Atualizando todas as colunas...', 'info');
+              pushToast('Refreshing all columns...', 'info');
             }}
             className={`w-full py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer hover:bg-white/5 ${
               collapsed ? 'justify-center px-0' : 'px-2.5'
@@ -218,7 +218,7 @@ export const Sidebar: React.FC = () => {
             title={`${t.updateAvailable}: v${updateInfo.latestVersion}`}
           >
             <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
-            {!collapsed && <span className="truncate">v{updateInfo.latestVersion} disponível</span>}
+            {!collapsed && <span className="truncate">v{updateInfo.latestVersion} available</span>}
           </a>
         )}
 

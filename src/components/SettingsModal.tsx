@@ -63,7 +63,7 @@ export const SettingsModal: React.FC = () => {
     a.download = `OpenDeckState-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    pushToast('Estado exportado!', 'success');
+    pushToast('State exported!', 'success');
   };
 
   const handleImportFile = async (file: File | undefined) => {
@@ -75,8 +75,8 @@ export const SettingsModal: React.FC = () => {
       if (parsed.settings) updateSettings(parsed.settings);
       pushToast(
         parsed.source === 'legacy-otd'
-          ? `OTDState.json migrado com sucesso (${parsed.columns.length} colunas)!`
-          : `${t.importSuccess} (${parsed.columns.length} colunas)`,
+          ? `OTDState.json migrated successfully (${parsed.columns.length} columns)!`
+          : `${t.importSuccess} (${parsed.columns.length} columns)`,
         'success'
       );
       setOpen(false);
@@ -90,11 +90,11 @@ export const SettingsModal: React.FC = () => {
     try {
       const count = await queryRegistry.discoverFromLiveBundle(true);
       pushToast(
-        count > 0 ? `${count} GraphQL Query IDs atualizados!` : 'Query IDs já estão atualizados.',
+        count > 0 ? `${count} GraphQL Query IDs updated!` : 'Query IDs are already up to date.',
         'success'
       );
     } catch {
-      pushToast('Não foi possível atualizar Query IDs.', 'error');
+      pushToast('Could not refresh Query IDs.', 'error');
     } finally {
       setRefreshingQueries(false);
     }
@@ -104,7 +104,7 @@ export const SettingsModal: React.FC = () => {
     setSyncingCookies(true);
     const ok = await syncExtensionCookies();
     setSyncingCookies(false);
-    pushToast(ok ? 'Cookies sincronizados com sucesso!' : 'Sincronização disponível apenas na extensão.', ok ? 'success' : 'info');
+    pushToast(ok ? 'Cookies synced successfully!' : 'Cookie sync is only available inside the extension.', ok ? 'success' : 'info');
   };
 
   const handleCheckUpdate = async () => {
@@ -119,7 +119,7 @@ export const SettingsModal: React.FC = () => {
         info.hasUpdate ? 'info' : 'success'
       );
     } catch {
-      pushToast('Não foi possível verificar atualizações agora.', 'error');
+      pushToast('Could not check for updates right now.', 'error');
     } finally {
       setCheckingUpdate(false);
     }
@@ -130,7 +130,7 @@ export const SettingsModal: React.FC = () => {
     const ok = await triggerExtensionReload();
     setReloadingExt(false);
     if (!ok) {
-      pushToast('Disponível apenas quando rodando como extensão instalada.', 'info');
+      pushToast('Only available when running as an installed browser extension.', 'info');
     }
   };
 
@@ -229,9 +229,9 @@ export const SettingsModal: React.FC = () => {
                   color: 'var(--od-text)',
                 }}
               >
-                <option value="sm">Pequena</option>
-                <option value="md">Média</option>
-                <option value="lg">Grande</option>
+                <option value="sm">Small</option>
+                <option value="md">Medium</option>
+                <option value="lg">Large</option>
               </select>
             </div>
 
@@ -249,8 +249,8 @@ export const SettingsModal: React.FC = () => {
                   color: 'var(--od-text)',
                 }}
               >
-                <option value="pt-BR">Português (BR)</option>
                 <option value="en">English</option>
+                <option value="pt-BR">Português (BR)</option>
               </select>
             </div>
           </section>
@@ -272,7 +272,7 @@ export const SettingsModal: React.FC = () => {
                 }}
               >
                 <option value="x.com">x.com</option>
-                <option value="fixupx.com">fixupx.com (Embeds Discord/Telegram)</option>
+                <option value="fixupx.com">fixupx.com (Discord/Telegram embeds)</option>
                 <option value="fxtwitter.com">fxtwitter.com</option>
                 <option value="vxtwitter.com">vxtwitter.com</option>
               </select>
@@ -315,14 +315,14 @@ export const SettingsModal: React.FC = () => {
             {(
               [
                 ['rateLimitSaver', `${t.rateLimitSaver} (${t.rateLimitSaverDesc})`],
-                ['slowInBackground', 'Desacelerar polling em abas em segundo plano (4x menos rate limit)'],
+                ['slowInBackground', 'Slow down polling in background tabs (4x fewer requests)'],
                 ['autoTranslate', t.autoTranslate],
                 ['collapseLongTweets', t.collapseLongTweets],
                 ['showViewsCount', t.showViewsCount],
-                ['showMediaPreviews', 'Exibir previews de imagens e vídeos nas colunas'],
-                ['autoplayGifs', 'Reproduzir GIFs automaticamente'],
-                ['showSensitiveMedia', 'Mostrar mídia sensível sem borramento'],
-                ['relativeTimestamps', 'Usar horários relativos (ex.: 5m, 2h)'],
+                ['showMediaPreviews', 'Show image and video previews in columns'],
+                ['autoplayGifs', 'Autoplay GIFs'],
+                ['showSensitiveMedia', 'Show sensitive media without blur'],
+                ['relativeTimestamps', 'Use relative timestamps (e.g., 5m, 2h)'],
               ] as const
             ).map(([key, label]) => (
               <label
@@ -378,7 +378,7 @@ export const SettingsModal: React.FC = () => {
                         type="button"
                         onClick={() => unmuteUserGlobally(u)}
                         className="hover:text-red-400 cursor-pointer"
-                        aria-label={`Remover @${u}`}
+                        aria-label={`Remove @${u}`}
                       >
                         <X className="w-3 h-3" />
                       </button>
@@ -457,7 +457,7 @@ export const SettingsModal: React.FC = () => {
               </div>
             ) : (
               <div className="text-[11px]" style={{ color: 'var(--od-text-muted)' }}>
-                Mudanças na API do X (Query IDs e solver) se auto-corrigem em tempo real. Fixes de código da extensão são notificados via GitHub Releases.
+                X API changes (GraphQL Query IDs and solver) self-heal in real time. Extension code fixes are notified via GitHub Releases.
               </div>
             )}
 
@@ -498,14 +498,14 @@ export const SettingsModal: React.FC = () => {
               </div>
               <span className="text-[11px] flex items-center gap-1 text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                100% local (sem servidores externos)
+                100% local (no external servers)
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 text-[11px]" style={{ color: 'var(--od-text-secondary)' }}>
-              <div>Modo: {xClient.isMockMode() ? 'Preview (Mock)' : 'X Live Session'}</div>
+              <div>Mode: {xClient.isMockMode() ? 'Preview (Mock)' : 'X Live Session'}</div>
               <div>
-                Taxa atual: <strong>{reqPerMin} {t.requestsPerMin}</strong>
+                Current rate: <strong>{reqPerMin} {t.requestsPerMin}</strong>
               </div>
               <div className="col-span-2">
                 Solver: {solverDiag.state} ({solverDiag.mode ?? 'n/a'}) · {solverDiag.solvedCount} reqs
@@ -513,7 +513,7 @@ export const SettingsModal: React.FC = () => {
             </div>
 
             {solverDiag.error && (
-              <div className="text-[11px] text-red-400 break-words">Erro do solver: {solverDiag.error}</div>
+              <div className="text-[11px] text-red-400 break-words">Solver error: {solverDiag.error}</div>
             )}
 
             <div className="flex flex-wrap gap-2 pt-1">
@@ -525,7 +525,7 @@ export const SettingsModal: React.FC = () => {
                 style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
               >
                 <RefreshCw className={`w-3 h-3 ${refreshingQueries ? 'animate-spin' : ''}`} />
-                Atualizar GraphQL Query IDs
+                Refresh GraphQL Query IDs
               </button>
 
               <button

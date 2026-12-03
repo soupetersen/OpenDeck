@@ -35,7 +35,7 @@ export function useKeyboardShortcuts() {
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         state.triggerRefreshAll();
-        state.pushToast('Atualizando todas as colunas...', 'info');
+        state.pushToast('Refreshing all columns...', 'info');
       } else if (e.key === '?') {
         e.preventDefault();
         state.setShortcutsOpen(!state.shortcutsOpen);

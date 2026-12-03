@@ -88,7 +88,7 @@ export const ComposerModal: React.FC = () => {
     if (pastedFiles.length > 0) {
       e.preventDefault();
       handleAttachFiles(pastedFiles, idx);
-      pushToast(`${pastedFiles.length} mídia(s) colada(s) da área de transferência`, 'info');
+      pushToast(`Pasted ${pastedFiles.length} media file(s) from clipboard`, 'info');
     }
   };
 
@@ -174,10 +174,10 @@ export const ComposerModal: React.FC = () => {
         prependPostedTweet(firstCreated);
       }
 
-      pushToast(items.length > 1 ? 'Thread publicada!' : 'Post publicado!', 'success');
+      pushToast(items.length > 1 ? 'Thread published!' : 'Post published!', 'success');
       closeComposer();
     } catch (err) {
-      pushToast(`Erro ao publicar: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      pushToast(`Failed to publish: ${err instanceof Error ? err.message : String(err)}`, 'error');
     } finally {
       setSubmitting(false);
       setUploadProgress(null);
@@ -253,7 +253,7 @@ export const ComposerModal: React.FC = () => {
                   className="flex-1 text-left truncate cursor-pointer hover:underline"
                   style={{ color: 'var(--od-text)' }}
                 >
-                  {d.items[0]} {d.items.length > 1 ? `(+${d.items.length - 1} na thread)` : ''}
+                  {d.items[0]} {d.items.length > 1 ? `(+${d.items.length - 1} in thread)` : ''}
                 </button>
                 <button
                   type="button"
@@ -343,7 +343,7 @@ export const ComposerModal: React.FC = () => {
                             ? t.quotePlaceholder
                             : idx === 0
                               ? t.postPlaceholder
-                              : 'Continue a thread...'
+                              : 'Continue thread...'
                       }
                       className="w-full bg-transparent outline-none resize-none text-sm leading-relaxed"
                       style={{ color: 'var(--od-text)' }}
@@ -394,7 +394,7 @@ export const ComposerModal: React.FC = () => {
                   )}
 
                   <div className="mt-1 flex justify-end text-[11px]" style={{ color: isOver280 ? '#f59e0b' : 'var(--od-text-muted)' }}>
-                    {len} / 280{isOver280 ? ' (Post longo)' : ''}
+                    {len} / 280{isOver280 ? ' (Long post)' : ''}
                   </div>
                 </div>
               </div>
@@ -477,7 +477,7 @@ export const ComposerModal: React.FC = () => {
               onClick={() => fileInputRef.current?.click()}
               className="p-2 rounded-lg hover:bg-white/10 cursor-pointer"
               style={{ color: 'var(--od-accent)' }}
-              title="Anexar imagem ou vídeo"
+              title="Attach image or video"
             >
               <ImagePlus className="w-4 h-4" />
             </button>
@@ -486,7 +486,7 @@ export const ComposerModal: React.FC = () => {
               onClick={() => setShowEmojis((e) => !e)}
               className="p-2 rounded-lg hover:bg-white/10 cursor-pointer"
               style={{ color: 'var(--od-accent)' }}
-              title="Emojis rápidos"
+              title="Quick emojis"
             >
               <Smile className="w-4 h-4" />
             </button>
@@ -507,7 +507,7 @@ export const ComposerModal: React.FC = () => {
               type="button"
               onClick={() => {
                 saveDraft(items.map((i) => i.text));
-                pushToast('Rascunho salvo', 'info');
+                pushToast('Draft saved', 'info');
                 closeComposer();
               }}
               className="px-3 py-1.5 rounded-xl text-xs font-medium hover:bg-white/10 cursor-pointer"

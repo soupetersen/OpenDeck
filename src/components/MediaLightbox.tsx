@@ -61,7 +61,7 @@ export const MediaLightbox: React.FC = () => {
           rel="noopener noreferrer"
           download
           className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
-          title="Abrir original"
+          title="Open original"
         >
           <Download className="w-5 h-5" />
         </a>
@@ -69,7 +69,7 @@ export const MediaLightbox: React.FC = () => {
           type="button"
           onClick={closeLightbox}
           className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 cursor-pointer"
-          title="Fechar (Esc)"
+          title="Close (Esc)"
         >
           <X className="w-5 h-5" />
         </button>

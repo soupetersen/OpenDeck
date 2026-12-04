@@ -254,7 +254,16 @@ class XApiClient {
     }
   }
 
-  private async buildHeaders(pathname: string, method: string, isJson = true): Promise<Record<string, string>> {
+  private async buildHeaders(
+    pathname: string,
+    method: string,
+    options: {
+      isJson?: boolean;
+      includeClientUuid?: boolean;
+      includeTransactionId?: boolean;
+    } = {}
+  ): Promise<Record<string, string>> {
+    const { isJson = true, includeClientUuid = true, includeTransactionId = true } = options;
     const csrf = getCsrfToken();
     if (!csrf) {
       throw new XApiError({
@@ -276,12 +285,16 @@ class XApiClient {
       headers['content-type'] = 'application/json';
     }
 
-    const deviceId = await challengeSolver.getDeviceId();
-    if (deviceId) headers['x-client-uuid'] = deviceId;
+    if (includeClientUuid) {
+      const deviceId = await challengeSolver.getDeviceId();
+      if (deviceId) headers['x-client-uuid'] = deviceId;
+    }
 
-    const txId = await challengeSolver.solve(pathname, method);
-    if (txId) {
-      headers['x-client-transaction-id'] = txId;
+    if (includeTransactionId) {
+      const txId = await challengeSolver.solve(pathname, method);
+      if (txId) {
+        headers['x-client-transaction-id'] = txId;
+      }
     }
 
     return headers;
@@ -292,7 +305,7 @@ class XApiClient {
     this.checkRateLimit(bucket);
 
     const parsed = new URL(url);
-    const headers = await this.buildHeaders(parsed.pathname, method, true);
+    const headers = await this.buildHeaders(parsed.pathname, method);
     this.recordRequest();
 
     let res: Response;
@@ -708,7 +721,12 @@ class XApiClient {
     const isGif = file.type === 'image/gif';
     const mediaCategory = isVideo ? 'tweet_video' : isGif ? 'tweet_gif' : 'tweet_image';
 
-    const baseHeaders = await this.buildHeaders('/i/media/upload.json', 'POST', false);
+    // upload.x.com CORS preflight allows x-client-transaction-id, but rejects x-client-uuid
+    const baseHeaders = await this.buildHeaders('/i/media/upload.json', 'POST', {
+      isJson: false,
+      includeClientUuid: false,
+      includeTransactionId: true,
+    });
 
     // 1. INIT
     const initParams = new URLSearchParams({
@@ -814,7 +832,12 @@ class XApiClient {
   async votePoll(tweetId: string, cardUri: string, cardName: string, choiceIndex: number): Promise<void> {
     if (this.isMockMode()) return mockClient.votePoll(tweetId, choiceIndex);
     const url = `https://caps.${location.hostname}/v2/capi/passthrough/1`;
-    const headers = await this.buildHeaders('/v2/capi/passthrough/1', 'POST', false);
+    // caps.x.com CORS preflight rejects both x-client-uuid and x-client-transaction-id
+    const headers = await this.buildHeaders('/v2/capi/passthrough/1', 'POST', {
+      isJson: false,
+      includeClientUuid: false,
+      includeTransactionId: false,
+    });
     headers['content-type'] = 'application/x-www-form-urlencoded';
 
     const form = new URLSearchParams({

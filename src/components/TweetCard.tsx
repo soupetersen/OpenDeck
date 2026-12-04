@@ -53,7 +53,7 @@ const LIKE_BURST_DOTS = [
 ];
 
 export const TweetCard: React.FC<TweetCardProps> = React.memo(({
-  tweet,
+  tweet: tweetProp,
   compact = false,
   isFocal = false,
   isNew = false,
@@ -75,6 +75,20 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   const pushToast = useDeckStore((s) => s.pushToast);
   const mutateTweetGlobally = useTimelineStore((s) => s.mutateTweetGlobally);
   const removeTweetGlobally = useTimelineStore((s) => s.removeTweetGlobally);
+  const targetId = tweetProp.retweetedStatusId ?? tweetProp.id;
+  const tweetOverride = useTimelineStore((s) => s.tweetOverrides[targetId]);
+  const tweet: Tweet = tweetOverride
+    ? {
+        ...tweetProp,
+        ...tweetOverride,
+        poll:
+          tweetProp.poll?.selectedChoice != null &&
+          tweetOverride.poll &&
+          tweetProp.poll.totalVotes > tweetOverride.poll.totalVotes
+            ? tweetProp.poll
+            : tweetOverride.poll ?? tweetProp.poll,
+      }
+    : tweetProp;
   const t = getStrings(settings.language);
 
   const cardRef = useRef<HTMLElement | null>(null);
@@ -88,7 +102,6 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   const [repostAnimKey, setRepostAnimKey] = useState(0);
   const [bookmarkAnimKey, setBookmarkAnimKey] = useState(0);
 
-  const targetId = tweet.retweetedStatusId ?? tweet.id;
   const tweetUrl = `https://x.com/${tweet.user.screenName}/status/${targetId}`;
   const shareUrl = buildTweetShareUrl(tweet.user.screenName, targetId, settings.linkCopyDomain);
   const isOwn = currentUser?.id === tweet.user.id;
@@ -146,20 +159,28 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
     e.stopPropagation();
     const nextLiked = !tweet.liked;
     if (nextLiked) setLikeBurstKey((k) => k + 1);
-    mutateTweetGlobally(targetId, (item) => ({
-      ...item,
-      liked: nextLiked,
-      likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)),
-    }));
+    mutateTweetGlobally(
+      targetId,
+      (item) => ({
+        ...item,
+        liked: nextLiked,
+        likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)),
+      }),
+      tweet
+    );
     try {
       if (nextLiked) await xClient.likeTweet(targetId);
       else await xClient.unlikeTweet(targetId);
     } catch {
-      mutateTweetGlobally(targetId, (item) => ({
-        ...item,
-        liked: !nextLiked,
-        likeCount: Math.max(0, item.likeCount + (nextLiked ? -1 : 1)),
-      }));
+      mutateTweetGlobally(
+        targetId,
+        (item) => ({
+          ...item,
+          liked: !nextLiked,
+          likeCount: Math.max(0, item.likeCount + (nextLiked ? -1 : 1)),
+        }),
+        tweet
+      );
       pushToast('Failed to update like', 'error');
     }
   };
@@ -168,20 +189,28 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
     e.stopPropagation();
     const nextRt = !tweet.retweeted;
     if (nextRt) setRepostAnimKey((k) => k + 1);
-    mutateTweetGlobally(targetId, (item) => ({
-      ...item,
-      retweeted: nextRt,
-      retweetCount: Math.max(0, item.retweetCount + (nextRt ? 1 : -1)),
-    }));
+    mutateTweetGlobally(
+      targetId,
+      (item) => ({
+        ...item,
+        retweeted: nextRt,
+        retweetCount: Math.max(0, item.retweetCount + (nextRt ? 1 : -1)),
+      }),
+      tweet
+    );
     try {
       if (nextRt) await xClient.retweet(targetId);
       else await xClient.unretweet(targetId);
     } catch {
-      mutateTweetGlobally(targetId, (item) => ({
-        ...item,
-        retweeted: !nextRt,
-        retweetCount: Math.max(0, item.retweetCount + (nextRt ? -1 : 1)),
-      }));
+      mutateTweetGlobally(
+        targetId,
+        (item) => ({
+          ...item,
+          retweeted: !nextRt,
+          retweetCount: Math.max(0, item.retweetCount + (nextRt ? -1 : 1)),
+        }),
+        tweet
+      );
       pushToast('Failed to update repost', 'error');
     }
   };
@@ -190,46 +219,58 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
     e.stopPropagation();
     const nextBm = !tweet.bookmarked;
     if (nextBm) setBookmarkAnimKey((k) => k + 1);
-    mutateTweetGlobally(targetId, (item) => ({
-      ...item,
-      bookmarked: nextBm,
-      bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? 1 : -1)) : undefined,
-    }));
+    mutateTweetGlobally(
+      targetId,
+      (item) => ({
+        ...item,
+        bookmarked: nextBm,
+        bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? 1 : -1)) : undefined,
+      }),
+      tweet
+    );
     try {
       if (nextBm) await xClient.bookmarkTweet(targetId);
       else await xClient.unbookmarkTweet(targetId);
     } catch {
-      mutateTweetGlobally(targetId, (item) => ({
-        ...item,
-        bookmarked: !nextBm,
-        bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? -1 : 1)) : undefined,
-      }));
+      mutateTweetGlobally(
+        targetId,
+        (item) => ({
+          ...item,
+          bookmarked: !nextBm,
+          bookmarkCount: item.bookmarkCount != null ? Math.max(0, item.bookmarkCount + (nextBm ? -1 : 1)) : undefined,
+        }),
+        tweet
+      );
       pushToast('Failed to update bookmark', 'error');
     }
   };
 
   const handleVotePoll = async (choiceIndex: number) => {
-    if (!tweet.poll || tweet.poll.isFinal || tweet.poll.selectedChoice != null || votingChoice != null) return;
+    const currentPoll = tweet.poll;
+    if (!currentPoll || currentPoll.isFinal || currentPoll.selectedChoice != null || votingChoice != null) return;
     setVotingChoice(choiceIndex);
+
+    // Instant optimistic UI feedback across columns, thread views, and modals
+    const optimisticChoices = currentPoll.choices.map((c) =>
+      c.index === choiceIndex ? { ...c, votes: c.votes + 1 } : c
+    );
+    const optimisticPoll = {
+      ...currentPoll,
+      choices: optimisticChoices,
+      totalVotes: optimisticChoices.reduce((sum, c) => sum + c.votes, 0),
+      selectedChoice: choiceIndex,
+    };
+    mutateTweetGlobally(targetId, (item) => ({ ...item, poll: optimisticPoll }), tweet);
+
     try {
-      await xClient.votePoll(targetId, tweet.poll.cardUri, tweet.poll.cardName, choiceIndex);
-      mutateTweetGlobally(targetId, (item) => {
-        if (!item.poll) return item;
-        const choices = item.poll.choices.map((c) =>
-          c.index === choiceIndex ? { ...c, votes: c.votes + 1 } : c
-        );
-        return {
-          ...item,
-          poll: {
-            ...item.poll,
-            choices,
-            totalVotes: choices.reduce((sum, c) => sum + c.votes, 0),
-            selectedChoice: choiceIndex,
-          },
-        };
-      });
+      const serverPoll = await xClient.votePoll(targetId, currentPoll.cardUri, currentPoll.cardName, choiceIndex);
+      if (serverPoll) {
+        mutateTweetGlobally(targetId, (item) => ({ ...item, poll: serverPoll }), tweet);
+      }
       pushToast(t.pollVoted, 'success');
     } catch (err) {
+      // Revert optimistic vote on failure
+      mutateTweetGlobally(targetId, (item) => ({ ...item, poll: currentPoll }), tweet);
       pushToast(err instanceof Error ? err.message : 'Failed to vote in poll', 'error');
     } finally {
       setVotingChoice(null);

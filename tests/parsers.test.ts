@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   areTweetsThreaded,
   extractTimelineFromInstructions,
+  parsePoll,
   parseTweet,
   parseTweetCard,
   parseUser,
   parseV2Notifications,
 } from '../src/api/parsers';
+import { useTimelineStore } from '../src/store/useTimelineStore';
 
 describe('GraphQL & Notification Parsers', () => {
   it('parses modern 2026 X user schema with core/avatar/counts', () => {
@@ -333,5 +335,41 @@ describe('GraphQL & Notification Parsers', () => {
     expect(areTweetsThreaded(page.items[0], page.items[1])).toBe(true);
     // Reply + unrelated next tweet are NOT threaded
     expect(areTweetsThreaded(page.items[1], page.items[2])).toBe(false);
+  });
+
+  it('parses caps.x.com CAPI poll vote responses and persists off-column poll overrides', () => {
+    const capiPoll = parsePoll({
+      name: 'poll4choice_text_only',
+      url: 'card://12345',
+      binding_values: {
+        choice1_label: { string_value: 'Sim, como titular' },
+        choice1_count: { string_value: '25' },
+        choice2_label: { string_value: 'Sim, como reserva' },
+        choice2_count: { string_value: '12' },
+        selected_choice: { string_value: '1' },
+        counts_are_final: { boolean_value: false },
+      },
+    });
+
+    expect(capiPoll).toBeDefined();
+    expect(capiPoll?.selectedChoice).toBe(1);
+    expect(capiPoll?.totalVotes).toBe(37);
+
+    // Simulate voting on a poll inside a thread reply not present in byColumn
+    const replyTweet = parseTweet({
+      rest_id: 'reply-poll-1',
+      core: { user_results: { result: { rest_id: '7', legacy: { name: 'Pollster', screen_name: 'pollster' } } } },
+      legacy: { id_str: 'reply-poll-1', full_text: 'Vote now', created_at: 'Thu Dec 03 20:00:00 +0000 2026' },
+    })!;
+
+    useTimelineStore.getState().mutateTweetGlobally(
+      replyTweet.id,
+      (item) => ({ ...item, poll: capiPoll }),
+      replyTweet
+    );
+
+    const override = useTimelineStore.getState().tweetOverrides[replyTweet.id];
+    expect(override?.poll?.selectedChoice).toBe(1);
+    expect(override?.poll?.totalVotes).toBe(37);
   });
 });

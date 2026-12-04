@@ -5,6 +5,7 @@ import type {
   TimelinePage,
   TrendItem,
   Tweet,
+  TweetPoll,
   TwitterList,
   User,
 } from '../types/twitter';
@@ -14,6 +15,7 @@ import { queryRegistry, TIMELINE_FEATURES, type GraphQLOperation } from './query
 import {
   extractThreadFromInstructions,
   extractTimelineFromInstructions,
+  parsePoll,
   parseTweet,
   parseUser,
   parseV2Notifications,
@@ -829,8 +831,8 @@ class XApiClient {
     });
   }
 
-  async votePoll(tweetId: string, cardUri: string, cardName: string, choiceIndex: number): Promise<void> {
-    if (this.isMockMode()) return mockClient.votePoll(tweetId, choiceIndex);
+  async votePoll(tweetId: string, cardUri: string, cardName: string, choiceIndex: number): Promise<TweetPoll | null> {
+    if (this.isMockMode()) return (await mockClient.votePoll(tweetId, choiceIndex)) ?? null;
     const url = `https://caps.${location.hostname}/v2/capi/passthrough/1`;
     // caps.x.com CORS preflight rejects both x-client-uuid and x-client-transaction-id
     const headers = await this.buildHeaders('/v2/capi/passthrough/1', 'POST', {
@@ -863,6 +865,21 @@ class XApiClient {
         endpoint: '/v2/capi/passthrough/1',
       });
     }
+
+    try {
+      const data = (await res.json()) as { card?: Record<string, unknown> };
+      const parsed = parsePoll(data?.card);
+      if (parsed) {
+        return {
+          ...parsed,
+          cardUri: parsed.cardUri || cardUri,
+          selectedChoice: parsed.selectedChoice ?? choiceIndex,
+        };
+      }
+    } catch {
+      // Ignore empty/non-JSON response; caller keeps optimistic vote state
+    }
+    return null;
   }
 
   async fetchListMembers(listId: string): Promise<User[]> {

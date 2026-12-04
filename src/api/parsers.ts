@@ -254,7 +254,7 @@ function stripTrailingMediaUrls(text: string, media: MediaItem[]): string {
 }
 
 export function parsePoll(card: Raw | undefined): TweetPoll | undefined {
-  const legacy = card?.legacy;
+  const legacy = card?.legacy ?? card;
   if (!legacy || typeof legacy.name !== 'string' || !legacy.name.includes('poll')) return undefined;
 
   const bindings: Record<string, Raw> = Array.isArray(legacy.binding_values)
@@ -280,7 +280,7 @@ export function parsePoll(card: Raw | undefined): TweetPoll | undefined {
   const selectedChoice = selectedRaw ? Number(selectedRaw) : undefined;
 
   return {
-    cardUri: String(legacy.url ?? card.rest_id ?? ''),
+    cardUri: String(legacy.url ?? card?.rest_id ?? ''),
     cardName: legacy.name,
     choices,
     totalVotes,

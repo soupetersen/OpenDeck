@@ -531,23 +531,26 @@ export const mockClient = {
     return { items: [...MOCK_TWEETS.slice(0, 4)], bottomCursor: 'mock-bottom' };
   },
 
-  async votePoll(tweetId: string, choiceIndex: number): Promise<void> {
+  async votePoll(tweetId: string, choiceIndex: number): Promise<Tweet['poll'] | null> {
     await delay(150);
+    let updatedPoll: Tweet['poll'] | null = null;
     MOCK_TWEETS = MOCK_TWEETS.map((t) => {
       if (t.id !== tweetId || !t.poll) return t;
       const choices = t.poll.choices.map((c) =>
         c.index === choiceIndex ? { ...c, votes: c.votes + 1 } : c
       );
+      updatedPoll = {
+        ...t.poll,
+        choices,
+        totalVotes: choices.reduce((s, c) => s + c.votes, 0),
+        selectedChoice: choiceIndex,
+      };
       return {
         ...t,
-        poll: {
-          ...t.poll,
-          choices,
-          totalVotes: choices.reduce((s, c) => s + c.votes, 0),
-          selectedChoice: choiceIndex,
-        },
+        poll: updatedPoll,
       };
     });
+    return updatedPoll;
   },
 
   async fetchListMembers(listId: string): Promise<User[]> {

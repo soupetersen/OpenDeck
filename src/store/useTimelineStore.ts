@@ -23,8 +23,14 @@ const EMPTY_DATA: ColumnTimelineData = {
   loadingMore: false,
 };
 
+export type TweetInteractionOverride = Partial<
+  Pick<Tweet, 'liked' | 'likeCount' | 'retweeted' | 'retweetCount' | 'bookmarked' | 'bookmarkCount' | 'poll'>
+>;
+
 interface TimelineStoreState {
   byColumn: Record<string, ColumnTimelineData>;
+  /** Real-time overrides for interactions (poll votes, likes, reposts, bookmarks) synced across columns, thread views, and modals. */
+  tweetOverrides: Record<string, TweetInteractionOverride>;
 
   getColumnData: (colId: string) => ColumnTimelineData;
   setColumnState: (colId: string, patch: Partial<ColumnTimelineData>) => void;
@@ -32,13 +38,14 @@ interface TimelineStoreState {
   appendOlderTweets: (colId: string, older: Tweet[], bottomCursor?: string) => void;
   flushPendingTweets: (colId: string) => void;
   prependPostedTweet: (tweet: Tweet) => void;
-  mutateTweetGlobally: (tweetId: string, updater: (t: Tweet) => Tweet) => void;
+  mutateTweetGlobally: (tweetId: string, updater: (t: Tweet) => Tweet, baseTweet?: Tweet) => void;
   removeTweetGlobally: (tweetId: string) => void;
   clearColumn: (colId: string) => void;
 }
 
 export const useTimelineStore = create<TimelineStoreState>((set, get) => ({
   byColumn: {},
+  tweetOverrides: {},
 
   getColumnData: (colId) => get().byColumn[colId] ?? EMPTY_DATA,
 
@@ -166,12 +173,17 @@ export const useTimelineStore = create<TimelineStoreState>((set, get) => ({
       return { byColumn: next };
     }),
 
-  mutateTweetGlobally: (tweetId, updater) =>
+  mutateTweetGlobally: (tweetId, updater, baseTweet) =>
     set((s) => {
       const next: Record<string, ColumnTimelineData> = {};
+      let latestMutated: Tweet | undefined;
       for (const [colId, data] of Object.entries(s.byColumn)) {
         const updateItem = (t: Tweet): Tweet => {
-          if (t.id === tweetId || t.retweetedStatusId === tweetId) return updater(t);
+          if (t.id === tweetId || t.retweetedStatusId === tweetId) {
+            const updated = updater(t);
+            latestMutated = updated;
+            return updated;
+          }
           return t;
         };
         next[colId] = {
@@ -180,7 +192,35 @@ export const useTimelineStore = create<TimelineStoreState>((set, get) => ({
           pendingTweets: data.pendingTweets.map(updateItem),
         };
       }
-      return { byColumn: next };
+
+      // If tweet only lives outside byColumn (e.g. ColumnThreadView replies, ThreadModal, ProfileModal),
+      // compute the updated interaction state from baseTweet merged with any existing override.
+      if (!latestMutated && baseTweet) {
+        const prevOverride = s.tweetOverrides[tweetId];
+        latestMutated = updater(prevOverride ? { ...baseTweet, ...prevOverride } : baseTweet);
+      }
+
+      if (!latestMutated) {
+        return { byColumn: next };
+      }
+
+      const patch: TweetInteractionOverride = {
+        liked: latestMutated.liked,
+        likeCount: latestMutated.likeCount,
+        retweeted: latestMutated.retweeted,
+        retweetCount: latestMutated.retweetCount,
+        bookmarked: latestMutated.bookmarked,
+        bookmarkCount: latestMutated.bookmarkCount,
+        poll: latestMutated.poll,
+      };
+
+      return {
+        byColumn: next,
+        tweetOverrides: {
+          ...s.tweetOverrides,
+          [tweetId]: { ...s.tweetOverrides[tweetId], ...patch },
+        },
+      };
     }),
 
   removeTweetGlobally: (tweetId) =>

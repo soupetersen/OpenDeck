@@ -102,6 +102,7 @@ export interface CommunityNote {
 export interface Tweet {
   id: string;
   conversationId?: string;
+  threadModuleId?: string;
   text: string;
   createdAt: string; // ISO string
   user: User;

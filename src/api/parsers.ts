@@ -442,12 +442,15 @@ export function extractTimelineFromInstructions(instructions: Raw[] | undefined)
   let topCursor: string | undefined;
   let bottomCursor: string | undefined;
 
-  const pushTweet = (raw: Raw | undefined) => {
+  const pushTweet = (raw: Raw | undefined, threadModuleId?: string) => {
     const parsed = parseTweet(raw);
     if (!parsed) return;
     if (parsed.user.muting || parsed.user.blocking) return;
     if (seen.has(parsed.id)) return;
     seen.add(parsed.id);
+    if (threadModuleId) {
+      parsed.threadModuleId = threadModuleId;
+    }
     tweets.push(parsed);
   };
 
@@ -480,16 +483,52 @@ export function extractTimelineFromInstructions(instructions: Raw[] | undefined)
       if (entry.content?.itemContent?.tweet_results?.result) {
         pushTweet(entry.content.itemContent.tweet_results.result);
       } else if (Array.isArray(entry.content?.items)) {
-        for (const sub of entry.content.items) {
-          if (sub?.item?.itemContent?.tweet_results?.result) {
-            pushTweet(sub.item.itemContent.tweet_results.result);
-          }
+        const tweetSubs = entry.content.items.filter(
+          (sub: Raw) => Boolean(sub?.item?.itemContent?.tweet_results?.result)
+        );
+        const isConversationModule =
+          tweetSubs.length > 1 ||
+          entry.content?.displayType === 'VerticalConversation' ||
+          entryId.includes('conversation');
+        const moduleId = isConversationModule && tweetSubs.length > 1
+          ? entryId || `module-${tweets.length}`
+          : undefined;
+        for (const sub of tweetSubs) {
+          pushTweet(sub.item.itemContent.tweet_results.result, moduleId);
         }
       }
     }
   }
 
   return { items: tweets, topCursor, bottomCursor };
+}
+
+/**
+ * Determines whether two adjacent tweets in a timeline column belong to the
+ * same visual conversation thread (parent above, reply below).
+ */
+export function areTweetsThreaded(parent: Tweet, child: Tweet): boolean {
+  if (parent.retweetedBy || child.retweetedBy) return false;
+  if (parent.threadModuleId && child.threadModuleId && parent.threadModuleId === child.threadModuleId) {
+    return true;
+  }
+  const parentId = parent.retweetedStatusId ?? parent.id;
+  if (child.inReplyToTweetId && child.inReplyToTweetId === parentId) {
+    return true;
+  }
+  if (
+    parent.conversationId &&
+    child.conversationId &&
+    parent.conversationId === child.conversationId &&
+    Boolean(child.inReplyToTweetId)
+  ) {
+    const parentTs = new Date(parent.createdAt).getTime();
+    const childTs = new Date(child.createdAt).getTime();
+    if (parentId === child.conversationId || (!Number.isNaN(parentTs) && !Number.isNaN(childTs) && childTs >= parentTs)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function extractThreadFromInstructions(instructions: Raw[] | undefined, focalId: string): ThreadResult {

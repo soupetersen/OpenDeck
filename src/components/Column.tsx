@@ -35,6 +35,7 @@ import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { useColumnFeed } from '../hooks/useColumnFeed';
 import { xClient } from '../api/xClient';
+import { areTweetsThreaded } from '../api/parsers';
 import { formatCount, hasActiveFilters, matchesColumnFilters, matchesGlobalMutes } from '../utils/format';
 import { playNotificationSound, requestDesktopNotificationPermission } from '../utils/alerts';
 import { getStrings } from '../i18n/strings';
@@ -126,6 +127,51 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
       (tw) => matchesColumnFilters(tw, column.filters) && matchesGlobalMutes(tw, globalWords, globalUsers)
     );
   }, [data.tweets, column.filters, settings.globalMutedWords, settings.globalMutedUsers]);
+
+  const threadMeta = useMemo(() => {
+    const n = filteredTweets.length;
+    const connectedBelow = new Array<boolean>(n).fill(false);
+    const connectedAbove = new Array<boolean>(n).fill(false);
+    const hasSkippedReplies = new Array<boolean>(n).fill(false);
+
+    for (let i = 0; i < n - 1; i++) {
+      const curr = filteredTweets[i];
+      const next = filteredTweets[i + 1];
+      if (areTweetsThreaded(curr, next)) {
+        connectedBelow[i] = true;
+        connectedAbove[i + 1] = true;
+        const currId = curr.retweetedStatusId ?? curr.id;
+        if (next.inReplyToTweetId && next.inReplyToTweetId !== currId) {
+          hasSkippedReplies[i] = true;
+        }
+      }
+    }
+
+    return filteredTweets.map((curr, i) => {
+      let replyContextUser: Tweet['user'] | undefined;
+      let threadBreakTarget: Tweet | undefined;
+      if (hasSkippedReplies[i] && i + 1 < n) {
+        threadBreakTarget = filteredTweets[i + 1];
+      }
+      if (!connectedAbove[i] && connectedBelow[i]) {
+        let end = i + 1;
+        while (end < n - 1 && connectedBelow[end]) {
+          end++;
+        }
+        const replier = filteredTweets[end]?.user;
+        if (replier && replier.id !== curr.user.id) {
+          replyContextUser = replier;
+        }
+      }
+      return {
+        showThreadLine: connectedBelow[i],
+        connectedAbove: connectedAbove[i],
+        hasSkippedReplies: hasSkippedReplies[i],
+        replyContextUser,
+        threadBreakTarget,
+      };
+    });
+  }, [filteredTweets]);
 
   const filtersActive = hasActiveFilters(column.filters);
 
@@ -710,14 +756,26 @@ export const Column: React.FC<ColumnProps> = ({ column, isOverlay = false }) => 
                 </div>
               ) : (
                 <div>
-                  {filteredTweets.map((tweet) => (
-                    <TweetCard
-                      key={tweet.id}
-                      tweet={tweet}
-                      onClickTweet={openInColumnThread}
-                      isNew={recentTweetIds.has(tweet.id)}
-                    />
-                  ))}
+                  {filteredTweets.map((tweet, idx) => {
+                    const meta = threadMeta[idx];
+                    return (
+                      <TweetCard
+                        key={tweet.id}
+                        tweet={tweet}
+                        onClickTweet={openInColumnThread}
+                        isNew={recentTweetIds.has(tweet.id)}
+                        showThreadLine={meta?.showThreadLine}
+                        connectedAbove={meta?.connectedAbove}
+                        hasSkippedReplies={meta?.hasSkippedReplies}
+                        replyContextUser={meta?.replyContextUser}
+                        onClickThreadBreak={
+                          meta?.threadBreakTarget
+                            ? () => openInColumnThread(meta.threadBreakTarget!)
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
                 </div>
               )}
 

@@ -20,7 +20,7 @@ import {
   Users,
   VolumeX,
 } from 'lucide-react';
-import type { Tweet } from '../types/twitter';
+import type { Tweet, User } from '../types/twitter';
 import { buildTweetShareUrl, formatCount, formatTimestamp, tokenizeTweetText } from '../utils/format';
 import { useDeckStore } from '../store/useDeckStore';
 import { useTimelineStore } from '../store/useTimelineStore';
@@ -34,7 +34,11 @@ interface TweetCardProps {
   isFocal?: boolean;
   isNew?: boolean;
   showThreadLine?: boolean;
+  connectedAbove?: boolean;
+  hasSkippedReplies?: boolean;
+  replyContextUser?: User;
   onClickTweet?: (tweet: Tweet) => void;
+  onClickThreadBreak?: () => void;
 }
 
 const COLLAPSE_CHAR_LIMIT = 320;
@@ -54,7 +58,11 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   isFocal = false,
   isNew = false,
   showThreadLine = false,
+  connectedAbove = false,
+  hasSkippedReplies = false,
+  replyContextUser,
   onClickTweet,
+  onClickThreadBreak,
 }) => {
   const settings = useDeckStore((s) => s.settings);
   const currentUser = useDeckStore((s) => s.currentUser);
@@ -377,7 +385,9 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
       ref={cardRef}
       className={`relative border-b transition-colors select-text ${
         isFocal ? 'px-4 pt-3.5 pb-1 cursor-default' : `cursor-pointer ${padClass}`
-      } ${isNew ? 'od-tweet-enter' : ''} ${showThreadLine ? 'border-b-0 pb-1' : ''}`}
+      } ${isNew ? 'od-tweet-enter' : ''} ${showThreadLine ? 'border-b-0 !pb-0' : ''} ${
+        connectedAbove && !isFocal ? '!pt-0' : ''
+      }`}
       style={{
         borderColor: 'var(--od-border)',
       }}
@@ -435,6 +445,26 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
             }}
           >
             {tweet.retweetedBy.name} {t.repostedBy}
+          </button>
+        </div>
+      )}
+
+      {/* Reply social context indicator (explains why a parent post appeared in the timeline) */}
+      {!isFocal && replyContextUser && !tweet.retweetedBy && (
+        <div
+          className="flex items-center gap-1.5 text-[11px] font-medium mb-1.5 ml-7"
+          style={{ color: 'var(--od-text-muted)' }}
+        >
+          <MessageCircle className="w-3 h-3 shrink-0" style={{ color: 'var(--od-accent)' }} />
+          <button
+            type="button"
+            className="hover:underline cursor-pointer truncate"
+            onClick={(e) => {
+              e.stopPropagation();
+              openProfile(replyContextUser);
+            }}
+          >
+            {replyContextUser.name} {t.repliedContext}
           </button>
         </div>
       )}
@@ -501,10 +531,16 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
       <div className={isFocal ? 'block' : 'flex gap-2.5 items-stretch'}>
         {/* Avatar + optional X-style thread connector line (non-focal timeline cards) */}
         {!isFocal && (
-          <div className="flex flex-col items-center shrink-0">
+          <div className="w-9 flex flex-col items-center shrink-0">
+            {connectedAbove && (
+              <div
+                className="w-0.5 h-2.5 mb-1 shrink-0"
+                style={{ backgroundColor: 'var(--od-border-strong)' }}
+              />
+            )}
             <button
               type="button"
-              className="shrink-0 mt-0.5 cursor-pointer"
+              className={`shrink-0 cursor-pointer ${connectedAbove ? '' : 'mt-0.5'}`}
               onClick={(e) => {
                 e.stopPropagation();
                 openProfile(tweet.user);
@@ -519,7 +555,7 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
             </button>
             {showThreadLine && (
               <div
-                className="w-0.5 flex-1 mt-1.5 min-h-[16px] rounded-full"
+                className="w-0.5 flex-1 mt-1 min-h-[14px]"
                 style={{ backgroundColor: 'var(--od-border-strong)' }}
               />
             )}
@@ -527,7 +563,11 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
         )}
 
         {/* Main body */}
-        <div className="min-w-0 flex-1">
+        <div
+          className={`min-w-0 flex-1 ${
+            !isFocal && connectedAbove ? 'pt-2.5' : ''
+          } ${!isFocal && showThreadLine ? 'pb-2.5' : ''}`}
+        >
           {/* Author row (non-focal timeline cards) */}
           {!isFocal && (
             <div className="flex items-center justify-between gap-2">
@@ -1107,6 +1147,30 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
           </div>
         </div>
       </div>
+
+      {/* Dotted thread break when X omits intermediate replies between parent and reply */}
+      {!isFocal && showThreadLine && hasSkippedReplies && (
+        <div className="flex items-center gap-2.5 py-1">
+          <div className="w-9 flex flex-col items-center justify-center gap-1 shrink-0">
+            <span className="w-0.5 h-1 rounded-full" style={{ backgroundColor: 'var(--od-border-strong)' }} />
+            <span className="w-0.5 h-1 rounded-full" style={{ backgroundColor: 'var(--od-border-strong)' }} />
+            <span className="w-0.5 h-1 rounded-full" style={{ backgroundColor: 'var(--od-border-strong)' }} />
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (onClickThreadBreak) onClickThreadBreak();
+              else if (onClickTweet) onClickTweet(tweet);
+              else openThread(tweet);
+            }}
+            className="text-[11.5px] font-medium hover:underline cursor-pointer"
+            style={{ color: 'var(--od-accent)' }}
+          >
+            {t.viewFullThread}
+          </button>
+        </div>
+      )}
     </article>
   );
 });

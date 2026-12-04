@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  areTweetsThreaded,
   extractTimelineFromInstructions,
   parseTweet,
   parseTweetCard,
@@ -247,5 +248,90 @@ describe('GraphQL & Notification Parsers', () => {
     expect(tweet?.poll?.choices).toHaveLength(2);
     expect(tweet?.poll?.totalVotes).toBe(50);
     expect(tweet?.poll?.isFinal).toBe(false);
+  });
+
+  it('groups multi-tweet conversation modules and detects threaded replies (direct and skipped)', () => {
+    const page = extractTimelineFromInstructions([
+      {
+        type: 'TimelineAddEntries',
+        entries: [
+          {
+            entryId: 'home-conversation-100',
+            content: {
+              displayType: 'VerticalConversation',
+              items: [
+                {
+                  item: {
+                    itemContent: {
+                      tweet_results: {
+                        result: {
+                          rest_id: '100',
+                          core: { user_results: { result: { rest_id: '1', legacy: { name: 'Danzinho', screen_name: 'eudanzinho' } } } },
+                          legacy: {
+                            id_str: '100',
+                            conversation_id_str: '100',
+                            full_text: 'Pé quente.',
+                            created_at: 'Thu Dec 03 10:00:00 +0000 2026',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  item: {
+                    itemContent: {
+                      tweet_results: {
+                        result: {
+                          rest_id: '200',
+                          core: { user_results: { result: { rest_id: '2', legacy: { name: 'Rodri', screen_name: 'rodri_ecb' } } } },
+                          legacy: {
+                            id_str: '200',
+                            conversation_id_str: '100',
+                            in_reply_to_status_id_str: '150',
+                            in_reply_to_screen_name: '_ecbruno',
+                            full_text: '@_ecbruno @eudanzinho reply text',
+                            created_at: 'Thu Dec 03 20:00:00 +0000 2026',
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+          {
+            entryId: 'tweet-300',
+            content: {
+              itemContent: {
+                tweet_results: {
+                  result: {
+                    rest_id: '300',
+                    core: { user_results: { result: { rest_id: '3', legacy: { name: 'Other', screen_name: 'other' } } } },
+                    legacy: {
+                      id_str: '300',
+                      conversation_id_str: '300',
+                      full_text: 'Unrelated post',
+                      created_at: 'Thu Dec 03 20:05:00 +0000 2026',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    ]);
+
+    expect(page.items).toHaveLength(3);
+    expect(page.items[0].threadModuleId).toBe('home-conversation-100');
+    expect(page.items[1].threadModuleId).toBe('home-conversation-100');
+    expect(page.items[2].threadModuleId).toBeUndefined();
+
+    // Parent + reply from same module (even with omitted middle reply 150) are threaded
+    expect(areTweetsThreaded(page.items[0], page.items[1])).toBe(true);
+    // Reply + unrelated next tweet are NOT threaded
+    expect(areTweetsThreaded(page.items[1], page.items[2])).toBe(false);
   });
 });

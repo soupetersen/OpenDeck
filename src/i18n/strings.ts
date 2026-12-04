@@ -145,6 +145,8 @@ const ptBR = {
   quoteAction: 'Citar post',
   likeAction: 'Curtir',
   bookmarkAction: 'Salvar',
+  repliedContext: 'respondeu',
+  viewFullThread: 'Ver conversa completa',
 };
 
 const en: typeof ptBR = {
@@ -292,6 +294,8 @@ const en: typeof ptBR = {
   quoteAction: 'Quote post',
   likeAction: 'Like',
   bookmarkAction: 'Bookmark',
+  repliedContext: 'replied',
+  viewFullThread: 'View full thread',
 };
 
 export type Strings = typeof ptBR;

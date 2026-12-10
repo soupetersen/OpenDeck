@@ -8,6 +8,7 @@ export type GraphQLOperation =
   | 'UserTweetsAndReplies'
   | 'UserTweets'
   | 'UserByScreenName'
+  | 'UserByRestId'
   | 'Bookmarks'
   | 'Likes'
   | 'SearchTimeline'
@@ -37,6 +38,7 @@ export const FALLBACK_QUERY_IDS: Record<GraphQLOperation, string> = {
   UserTweetsAndReplies: 'wxoVeDnl0mP7VLhe6mTOdg',
   UserTweets: 'QWF3SzpHmykQHsQMixG0cg',
   UserByScreenName: 'xmU6X_CKVnQ5lSrCbAmJsg',
+  UserByRestId: 'Bbaot8ySMtJD7K2t01gW7A',
   Bookmarks: '3OjEFzT2VjX-X7w4KYBJRg',
   Likes: 'vni8vUvtZvJoIsl49VPudg',
   SearchTimeline: 'l0dLMlz_fHji3FT8AfrvxA',
@@ -169,7 +171,7 @@ class QueryIdRegistry {
     try {
       const html = await fetch(`https://${location.hostname}/`, { credentials: 'include' }).then((r) => r.text());
       const scriptUrls = new Set<string>();
-      for (const m of html.matchAll(/https:\/\/abs\.twimg\.com\/responsive-web\/client-web(?:\/[\w.-]+)?\/(?:main|entry-client|api)[\w.-]*\.js/g)) {
+      for (const m of html.matchAll(/https:\/\/abs\.twimg\.com\/(?:responsive-web\/client-web|x-web\/x-web)(?:\/[\w.-]+)?\/(?:main|entry-client|api)[\w.-]*\.js/g)) {
         scriptUrls.add(m[0]);
       }
 

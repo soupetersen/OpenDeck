@@ -13,7 +13,7 @@ export interface StoreUpdateCheckResult {
 
 export function getCurrentExtensionVersion(): string {
   const win = window as unknown as { __OPENDECK_EXTENSION__?: { version?: string } };
-  return win.__OPENDECK_EXTENSION__?.version || '1.3.3';
+  return win.__OPENDECK_EXTENSION__?.version || '1.3.4';
 }
 
 export function compareSemver(a: string, b: string): number {

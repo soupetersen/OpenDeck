@@ -124,8 +124,29 @@ function getCsrfToken(): string {
   return match ? decodeURIComponent(match[1]) : '';
 }
 
+export function extractUserIdFromCookieString(cookieStr: string): string {
+  const match = cookieStr.match(/(?:^|;\s*)twid=([^;]+)/);
+  if (!match) return '';
+  try {
+    const decoded = decodeURIComponent(match[1]).replace(/^"|"$/g, '');
+    const idMatch = decoded.match(/u=(\d+)/);
+    return idMatch ? idMatch[1] : '';
+  } catch {
+    return '';
+  }
+}
+
+function getCookieUserId(): string {
+  if (typeof document === 'undefined') return '';
+  return extractUserIdFromCookieString(document.cookie);
+}
+
 function getBaseOrigin(): string {
   return `https://${location.hostname}`;
+}
+
+function getApiOrigin(): string {
+  return `https://api.${location.hostname}`;
 }
 
 export function syncExtensionCookies(): Promise<boolean> {
@@ -351,9 +372,12 @@ class XApiClient {
     }
 
     if (res.status === 404) {
+      const isGraphql = parsed.pathname.includes('/graphql/');
       throw new XApiError({
-        code: 'query_outdated',
-        message: `Rotated GraphQL endpoint (HTTP 404) on ${bucket}.`,
+        code: isGraphql ? 'query_outdated' : 'api_error',
+        message: isGraphql
+          ? `Rotated GraphQL endpoint (HTTP 404) on ${bucket}.`
+          : `Endpoint not found (HTTP 404) on ${bucket}.`,
         status: 404,
         endpoint: parsed.pathname,
       });
@@ -454,9 +478,102 @@ class XApiClient {
       console.warn('[OpenDeck] Challenge solver warning during boot:', err);
     }
 
-    const url = `${getBaseOrigin()}/i/api/1.1/account/verify_credentials.json?include_entities=false&skip_status=true`;
-    const data = await this.requestJson(url, 'GET', 'verify_credentials');
-    return parseUser({ rest_id: data.id_str, legacy: data }, data.id_str);
+    const errors: unknown[] = [];
+
+    // Strategy 1: api.x.com v1.1 verify_credentials (X deprecated /i/api/1.1/account/verify_credentials.json on x.com)
+    try {
+      const url = `${getApiOrigin()}/1.1/account/verify_credentials.json?include_entities=false&skip_status=true`;
+      const data = await this.requestJson(url, 'GET', 'verify_credentials');
+      if (data?.id_str) {
+        return parseUser({ rest_id: data.id_str, legacy: data }, data.id_str);
+      }
+    } catch (err) {
+      if (err instanceof XApiError && err.detail.code === 'csrf_missing') throw err;
+      errors.push(err);
+    }
+
+    // Strategy 2: account/settings.json -> screen_name -> GraphQL UserByScreenName
+    for (const settingsUrl of [
+      `${getBaseOrigin()}/i/api/1.1/account/settings.json`,
+      `${getApiOrigin()}/1.1/account/settings.json`,
+    ]) {
+      try {
+        const settings = await this.requestJson(settingsUrl, 'GET', 'account_settings');
+        const screenName = typeof settings?.screen_name === 'string' ? settings.screen_name : '';
+        if (screenName) {
+          try {
+            return await this.fetchUserByScreenName(screenName);
+          } catch {
+            const cookieUid = getCookieUserId();
+            if (cookieUid) {
+              return parseUser(
+                { rest_id: cookieUid, legacy: { screen_name: screenName, name: screenName } },
+                cookieUid
+              );
+            }
+          }
+        }
+      } catch (err) {
+        if (err instanceof XApiError && err.detail.code === 'csrf_missing') throw err;
+        errors.push(err);
+      }
+    }
+
+    // Strategy 3: twid cookie user ID -> GraphQL UserByRestId (100% v1.1-independent)
+    const cookieUserId = getCookieUserId();
+    if (cookieUserId) {
+      try {
+        return await this.fetchUserByRestId(cookieUserId);
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+
+    // Strategy 4: multi-account switcher list
+    try {
+      const multiUrl = `${getBaseOrigin()}/i/api/1.1/account/multi/list.json`;
+      const multi = await this.requestJson(multiUrl, 'GET', 'account_multi');
+      const users = Array.isArray(multi?.users) ? multi.users : [];
+      const active =
+        (cookieUserId
+          ? users.find((u: Record<string, unknown>) => String(u.user_id ?? u.id_str ?? '') === cookieUserId)
+          : null) ?? users[0];
+      if (active) {
+        const uid = String(active.user_id ?? active.id_str ?? cookieUserId ?? '');
+        const screenName = typeof active.screen_name === 'string' ? active.screen_name : '';
+        if (screenName) {
+          try {
+            return await this.fetchUserByScreenName(screenName);
+          } catch {
+            // fall through to minimal parseUser
+          }
+        }
+        if (uid) {
+          return parseUser(
+            {
+              rest_id: uid,
+              legacy: {
+                screen_name: screenName || 'user',
+                name: String(active.name ?? screenName ?? 'User'),
+                profile_image_url_https: active.avatar_image_url ?? active.profile_image_url_https,
+              },
+            },
+            uid
+          );
+        }
+      }
+    } catch (err) {
+      errors.push(err);
+    }
+
+    // Prefer surfacing a session/auth error if any strategy returned 401/403
+    const authErr = errors.find((e) => e instanceof XApiError && e.detail.code === 'no_session');
+    if (authErr) throw authErr;
+    throw errors[0] ?? new XApiError({
+      code: 'no_session',
+      message: 'Could not verify your X session. Please sign in on x.com and retry.',
+      endpoint: 'verify_credentials',
+    });
   }
 
   // ==================== TIMELINES ====================
@@ -597,6 +714,23 @@ class XApiClient {
       });
     }
     return parseUser(res);
+  }
+
+  async fetchUserByRestId(userId: string): Promise<User> {
+    if (this.isMockMode()) return mockClient.verifyCredentials();
+    const data = await this.graphqlGet('UserByRestId', {
+      userId,
+      withSafetyModeUserFields: true,
+    });
+    const res = data?.data?.user?.result;
+    if (!res) {
+      throw new XApiError({
+        code: 'api_error',
+        message: `User ${userId} not found.`,
+        endpoint: 'UserByRestId',
+      });
+    }
+    return parseUser(res, userId);
   }
 
   async fetchUserTimeline(userId: string, cursor?: string): Promise<TimelinePage<Tweet>> {

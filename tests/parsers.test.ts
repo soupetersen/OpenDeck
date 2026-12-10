@@ -9,6 +9,7 @@ import {
   parseV2Notifications,
 } from '../src/api/parsers';
 import { useTimelineStore } from '../src/store/useTimelineStore';
+import { extractUserIdFromCookieString } from '../src/api/xClient';
 
 describe('GraphQL & Notification Parsers', () => {
   it('parses modern 2026 X user schema with core/avatar/counts', () => {
@@ -371,5 +372,11 @@ describe('GraphQL & Notification Parsers', () => {
     const override = useTimelineStore.getState().tweetOverrides[replyTweet.id];
     expect(override?.poll?.selectedChoice).toBe(1);
     expect(override?.poll?.totalVotes).toBe(37);
+  });
+
+  it('extracts logged-in user ID from X twid cookie formats', () => {
+    expect(extractUserIdFromCookieString('ct0=abc; twid=u%3D1234567890; lang=pt')).toBe('1234567890');
+    expect(extractUserIdFromCookieString('twid="u=987654321"')).toBe('987654321');
+    expect(extractUserIdFromCookieString('ct0=abc; lang=en')).toBe('');
   });
 });

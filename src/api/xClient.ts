@@ -665,6 +665,45 @@ class XApiClient {
     });
   }
 
+  async searchTypeahead(query: string): Promise<{ users: User[]; topics: string[] }> {
+    const clean = query.trim();
+    if (!clean) return { users: [], topics: [] };
+    if (this.isMockMode()) return mockClient.searchTypeahead(clean);
+    try {
+      const url = `${getBaseOrigin()}/i/api/1.1/search/typeahead.json?include_ext_is_blue_verified=1&include_ext_verified_type=1&q=${encodeURIComponent(
+        clean
+      )}&src=search_box&result_type=events,users,topics`;
+      const data = await this.requestJson(url, 'GET', 'search_typeahead');
+      const rawUsers = Array.isArray(data?.users) ? data.users : [];
+      const users: User[] = rawUsers.slice(0, 8).map((u: Record<string, unknown>) =>
+        parseUser(
+          {
+            rest_id: String(u.id_str ?? u.id ?? ''),
+            is_blue_verified: Boolean(u.ext_is_blue_verified ?? u.verified),
+            legacy: {
+              name: u.name,
+              screen_name: u.screen_name,
+              profile_image_url_https: u.profile_image_url_https,
+              verified: u.verified,
+              verified_type: u.ext_verified_type,
+              protected: u.protected,
+              following: u.social_context?.toString().includes('following'),
+            },
+          },
+          String(u.id_str ?? u.id ?? '')
+        )
+      );
+      const rawTopics = Array.isArray(data?.topics) ? data.topics : [];
+      const topics: string[] = rawTopics
+        .slice(0, 5)
+        .map((tp: Record<string, unknown>) => String(tp?.topic ?? '').trim())
+        .filter(Boolean);
+      return { users, topics };
+    } catch {
+      return { users: [], topics: [] };
+    }
+  }
+
   async fetchUserLists(userId: string): Promise<TwitterList[]> {
     if (this.isMockMode()) return mockClient.fetchUserLists();
     try {

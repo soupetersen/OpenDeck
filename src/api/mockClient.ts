@@ -402,6 +402,18 @@ export const mockClient = {
     return { items: matched.length ? matched : MOCK_TWEETS.slice(0, 3) };
   },
 
+  async searchTypeahead(query: string): Promise<{ users: User[]; topics: string[] }> {
+    await delay(100);
+    const q = query.replace(/^@/, '').trim().toLowerCase();
+    const users = Object.values(USERS).filter(
+      (u) => u.name.toLowerCase().includes(q) || u.screenName.toLowerCase().includes(q)
+    );
+    const topics = ['#OpenDeck', 'React 19', 'TypeScript', 'AI Tools'].filter((tp) =>
+      tp.toLowerCase().includes(q)
+    );
+    return { users, topics };
+  },
+
   async fetchUserLists(): Promise<TwitterList[]> {
     await delay(120);
     return MOCK_LISTS;

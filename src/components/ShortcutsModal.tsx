@@ -4,6 +4,7 @@ import { useDeckStore } from '../store/useDeckStore';
 import { getStrings } from '../i18n/strings';
 
 const SHORTCUTS = [
+  ['/', 'Quick search profiles & posts'],
   ['N', 'Open composer (New Post)'],
   ['A', 'Add new column'],
   ['R', 'Refresh all columns'],

@@ -132,6 +132,7 @@ interface DeckStoreState {
   drafts: DraftTweet[];
   // UI modals & drawers
   composer: ComposerContext | null;
+  searchOpen: boolean;
   addColumnOpen: boolean;
   settingsOpen: boolean;
   shortcutsOpen: boolean;
@@ -164,6 +165,7 @@ interface DeckStoreState {
 
   openComposer: (ctx?: ComposerContext) => void;
   closeComposer: () => void;
+  setSearchOpen: (open: boolean) => void;
   setAddColumnOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
@@ -193,6 +195,7 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     settings: initial.settings,
     drafts: initial.drafts,
     composer: null,
+    searchOpen: false,
     addColumnOpen: false,
     settingsOpen: false,
     shortcutsOpen: false,
@@ -374,6 +377,7 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
 
     openComposer: (ctx) => set({ composer: ctx ?? { mode: 'new' } }),
     closeComposer: () => set({ composer: null }),
+    setSearchOpen: (open) => set({ searchOpen: open }),
     setAddColumnOpen: (open) => set({ addColumnOpen: open }),
     setSettingsOpen: (open) => set({ settingsOpen: open }),
     setShortcutsOpen: (open) => set({ shortcutsOpen: open }),

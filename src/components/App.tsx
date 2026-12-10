@@ -7,6 +7,7 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { Sidebar } from './Sidebar';
 import { DeckBoard } from './DeckBoard';
 import { ComposerModal } from './ComposerModal';
+import { SearchModal } from './SearchModal';
 import { AddColumnModal } from './AddColumnModal';
 import { ThreadDrawer } from './ThreadDrawer';
 import { UserProfileModal } from './UserProfileModal';
@@ -114,6 +115,7 @@ export const App: React.FC = () => {
 
       {/* Modals & Drawers */}
       {composer && <ComposerModal />}
+      <SearchModal />
       <AddColumnModal />
       <ThreadDrawer />
       <UserProfileModal />

@@ -25,12 +25,12 @@ export const UserProfileModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Banner */}
-        <div className="relative h-28 bg-gradient-to-r from-sky-600/50 to-indigo-600/50">
+        <div className="relative h-32 overflow-hidden bg-gradient-to-r from-sky-600/50 to-indigo-600/50">
           {user.bannerUrl && <img src={user.bannerUrl} alt="Banner" className="w-full h-full object-cover" />}
           <button
             type="button"
             onClick={() => openProfile(null)}
-            className="absolute top-3 right-3 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 cursor-pointer"
+            className="absolute top-3 right-3 z-10 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -38,19 +38,22 @@ export const UserProfileModal: React.FC = () => {
 
         {/* Profile Body */}
         <div className="px-5 pb-5">
-          <div className="flex items-end justify-between -mt-9 mb-3">
+          <div className="flex items-start justify-between gap-3 mb-3">
             <img
               src={user.avatarUrl}
               alt={user.name}
-              className="w-18 h-18 rounded-full object-cover border-4"
-              style={{ borderColor: 'var(--od-bg-column)' }}
+              className="relative z-10 -mt-10 w-20 h-20 rounded-full object-cover border-4 shrink-0 shadow-md"
+              style={{
+                borderColor: 'var(--od-bg-column)',
+                backgroundColor: 'var(--od-bg-column)',
+              }}
             />
-            <div className="flex items-center gap-2 pt-10">
+            <div className="flex items-center gap-2 pt-3 shrink-0">
               <a
                 href={`https://x.com/${user.screenName}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1 hover:bg-white/5"
+                className="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1 hover:bg-white/5 transition-colors"
                 style={{ borderColor: 'var(--od-border-strong)', color: 'var(--od-text)' }}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -68,7 +71,7 @@ export const UserProfileModal: React.FC = () => {
                   pushToast(`Column @${user.screenName} added`, 'success');
                   openProfile(null);
                 }}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer hover:brightness-110 transition-all"
                 style={{ backgroundColor: 'var(--od-accent)' }}
               >
                 <Columns3 className="w-3.5 h-3.5" />

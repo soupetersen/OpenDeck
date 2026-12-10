@@ -147,6 +147,14 @@ const ptBR = {
   bookmarkAction: 'Salvar',
   repliedContext: 'respondeu',
   viewFullThread: 'Ver conversa completa',
+  searchPlaceholder: 'Buscar perfis (@usuario) ou posts...',
+  searchPeople: 'Perfis',
+  searchTopics: 'Tópicos & buscas',
+  goToProfile: 'Abrir perfil',
+  searchPostsLatest: 'Buscar posts (Mais recentes)',
+  searchPostsTop: 'Principais',
+  searchPostsMedia: 'Mídia',
+  addColumnShort: 'Coluna',
 };
 
 const en: typeof ptBR = {
@@ -296,6 +304,14 @@ const en: typeof ptBR = {
   bookmarkAction: 'Bookmark',
   repliedContext: 'replied',
   viewFullThread: 'View full thread',
+  searchPlaceholder: 'Search profiles (@username) or posts...',
+  searchPeople: 'People',
+  searchTopics: 'Topics & searches',
+  goToProfile: 'Go to profile',
+  searchPostsLatest: 'Search posts (Latest)',
+  searchPostsTop: 'Top',
+  searchPostsMedia: 'Media',
+  addColumnShort: 'Column',
 };
 
 export type Strings = typeof ptBR;

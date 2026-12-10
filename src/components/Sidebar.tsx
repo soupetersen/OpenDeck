@@ -10,6 +10,7 @@ import {
   Moon,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   Sun,
   Zap,
@@ -28,6 +29,7 @@ export const Sidebar: React.FC = () => {
   const updateInfo = useDeckStore((s) => s.updateInfo);
   const updateSettings = useDeckStore((s) => s.updateSettings);
   const openComposer = useDeckStore((s) => s.openComposer);
+  const setSearchOpen = useDeckStore((s) => s.setSearchOpen);
   const setAddColumnOpen = useDeckStore((s) => s.setAddColumnOpen);
   const setSettingsOpen = useDeckStore((s) => s.setSettingsOpen);
   const setShortcutsOpen = useDeckStore((s) => s.setShortcutsOpen);
@@ -154,6 +156,19 @@ export const Sidebar: React.FC = () => {
 
         {/* Main Actions */}
         <nav className="space-y-1 pt-1">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className={`w-full py-2 rounded-xl text-xs font-medium flex items-center gap-2.5 transition-colors cursor-pointer hover:bg-white/5 ${
+              collapsed ? 'justify-center px-0' : 'px-2.5'
+            }`}
+            style={{ color: 'var(--od-text)' }}
+            title={`${t.search} (/)`}
+          >
+            <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--od-accent)' }} />
+            {!collapsed && <span>{t.search}</span>}
+          </button>
+
           <button
             type="button"
             onClick={() => setAddColumnOpen(true)}

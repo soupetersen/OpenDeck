@@ -18,6 +18,7 @@ export function useKeyboardShortcuts() {
         if (state.composer) return state.closeComposer();
         if (state.activeThreadTweet) return state.openThread(null);
         if (state.activeProfileUser) return state.openProfile(null);
+        if (state.searchOpen) return state.setSearchOpen(false);
         if (state.addColumnOpen) return state.setAddColumnOpen(false);
         if (state.settingsOpen) return state.setSettingsOpen(false);
         if (state.shortcutsOpen) return state.setShortcutsOpen(false);
@@ -26,7 +27,10 @@ export function useKeyboardShortcuts() {
 
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      if (e.key === 'n' || e.key === 'N') {
+      if (e.key === '/') {
+        e.preventDefault();
+        state.setSearchOpen(true);
+      } else if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         state.openComposer({ mode: 'new' });
       } else if (e.key === 'a' || e.key === 'A') {

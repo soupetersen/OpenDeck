@@ -315,9 +315,13 @@ export function extractKeyByteIndices(chunkSource: string): KeyByteIndices {
 }
 
 export function parseAnimationFrameRows(doc: Document, keyBytes: number[]): number[][] {
+  if (keyBytes.length < 6) return [];
   const frames = doc.querySelectorAll("[id^='loading-x-anim']");
-  const selected = frames[keyBytes[5] % 4];
-  const path = selected?.children[0]?.children[1]?.getAttribute('d');
+  if (frames.length === 0) return [];
+  const selected = frames[keyBytes[5] % frames.length];
+  const path =
+    selected?.children[0]?.children[1]?.getAttribute('d') ??
+    selected?.querySelectorAll('path')[1]?.getAttribute('d');
   if (!path) return [];
   return path
     .substring(9)
@@ -465,23 +469,54 @@ class LocalChallengeSolver {
     await this.getDeviceId();
 
     try {
-      const homepageHtml = await fetch(`https://${location.hostname}/`, { credentials: 'include' }).then((r) => {
-        if (!r.ok) throw new Error(`Failed to fetch X homepage (HTTP ${r.status})`);
-        return r.text();
-      });
+      // Try multiple X entry pages with cache: 'no-store' so X's Service Worker
+      // cannot serve a stripped offline SPA shell missing the SSR loading-x-anim SVGs.
+      const candidateUrls = [
+        `https://${location.hostname}/`,
+        `https://${location.hostname}/explore`,
+        `https://${location.hostname}/i/flow/login`,
+      ];
 
-      const doc = new DOMParser().parseFromString(homepageHtml, 'text/html');
-      const verificationKey = doc
-        .querySelector('meta[name="twitter-site-verification"]')
-        ?.getAttribute('content');
-      if (!verificationKey) {
-        throw new Error('Could not find twitter-site-verification meta key on X homepage');
+      let homepageHtml = '';
+      let doc: Document | null = null;
+      let keyBytes: number[] = [];
+      let frameRows: number[][] = [];
+      let lastParseError = 'Failed to fetch X homepage';
+
+      for (const candidateUrl of candidateUrls) {
+        try {
+          const res = await fetch(candidateUrl, { credentials: 'include', cache: 'no-store' });
+          if (!res.ok) {
+            lastParseError = `Failed to fetch ${candidateUrl} (HTTP ${res.status})`;
+            continue;
+          }
+          const html = await res.text();
+          const parsedDoc = new DOMParser().parseFromString(html, 'text/html');
+          const verificationKey = parsedDoc
+            .querySelector('meta[name="twitter-site-verification"]')
+            ?.getAttribute('content');
+          if (!verificationKey) {
+            lastParseError = 'Could not find twitter-site-verification meta key on X homepage';
+            continue;
+          }
+          const bytes = Array.from(decodeBase64(verificationKey));
+          const rows = parseAnimationFrameRows(parsedDoc, bytes);
+          if (rows.length === 0) {
+            lastParseError = 'Could not parse loading-x-anim SVG frames from X homepage';
+            continue;
+          }
+          homepageHtml = html;
+          doc = parsedDoc;
+          keyBytes = bytes;
+          frameRows = rows;
+          break;
+        } catch (fetchErr) {
+          lastParseError = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+        }
       }
 
-      const keyBytes = Array.from(decodeBase64(verificationKey));
-      const frameRows = parseAnimationFrameRows(doc, keyBytes);
-      if (frameRows.length === 0) {
-        throw new Error('Could not parse loading-x-anim SVG frames from X homepage');
+      if (!doc || frameRows.length === 0) {
+        throw new Error(lastParseError);
       }
 
       // Locate chunk URL purely as text data to extract key byte index offsets (never executed!)

@@ -471,11 +471,26 @@ class XApiClient {
     // Start query ID discovery in background so hashes stay fresh
     void queryRegistry.discoverFromLiveBundle(false);
 
-    // Initialize local sandboxed solver first (non-blocking fallback if needed)
+    // Initialize local solver first (non-blocking fallback if needed)
     try {
       await challengeSolver.init();
     } catch (err) {
       console.warn('[OpenDeck] Challenge solver warning during boot:', err);
+    }
+
+    // If ct0 expired while auth_token is still valid, ping X so Set-Cookie can refresh ct0
+    if (!getCsrfToken()) {
+      for (const refreshUrl of [
+        `${getBaseOrigin()}/home`,
+        `${getApiOrigin()}/1.1/account/verify_credentials.json`,
+      ]) {
+        try {
+          await fetch(refreshUrl, { credentials: 'include', cache: 'no-store' });
+        } catch {
+          // ignore network errors during CSRF cookie refresh attempt
+        }
+        if (getCsrfToken()) break;
+      }
     }
 
     const errors: unknown[] = [];

@@ -69,6 +69,7 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
   const openComposer = useDeckStore((s) => s.openComposer);
   const openThread = useDeckStore((s) => s.openThread);
   const openProfile = useDeckStore((s) => s.openProfile);
+  const openProfileByHandle = useDeckStore((s) => s.openProfileByHandle);
   const openArticle = useDeckStore((s) => s.openArticle);
   const addColumn = useDeckStore((s) => s.addColumn);
   const muteUserGlobally = useDeckStore((s) => s.muteUserGlobally);
@@ -665,7 +666,27 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
           {tweet.inReplyToScreenName && (
             <div className="text-[11.5px] mt-0.5 mb-1" style={{ color: 'var(--od-text-muted)' }}>
               {t.replyingTo}{' '}
-              <span style={{ color: 'var(--od-accent)' }}>@{tweet.inReplyToScreenName}</span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const handle = tweet.inReplyToScreenName!;
+                  const lower = handle.toLowerCase();
+                  if (tweet.user.screenName.toLowerCase() === lower) {
+                    openProfile(tweet.user);
+                  } else if (tweet.retweetedBy?.screenName.toLowerCase() === lower) {
+                    openProfile(tweet.retweetedBy);
+                  } else if (tweet.quotedTweet?.user.screenName.toLowerCase() === lower) {
+                    openProfile(tweet.quotedTweet.user);
+                  } else {
+                    openProfileByHandle(handle);
+                  }
+                }}
+                className="hover:underline cursor-pointer"
+                style={{ color: 'var(--od-accent)' }}
+              >
+                @{tweet.inReplyToScreenName}
+              </button>
             </div>
           )}
 
@@ -700,12 +721,16 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          addColumn({
-                            type: 'user',
-                            title: `@${handle}`,
-                            username: handle,
-                          });
-                          pushToast(`Added @${handle} column`, 'info');
+                          const lower = handle.toLowerCase();
+                          if (tweet.user.screenName.toLowerCase() === lower) {
+                            openProfile(tweet.user);
+                          } else if (tweet.retweetedBy?.screenName.toLowerCase() === lower) {
+                            openProfile(tweet.retweetedBy);
+                          } else if (tweet.quotedTweet?.user.screenName.toLowerCase() === lower) {
+                            openProfile(tweet.quotedTweet.user);
+                          } else {
+                            openProfileByHandle(handle);
+                          }
                         }}
                         className="hover:underline cursor-pointer"
                         style={{ color: 'var(--od-accent)' }}
@@ -937,17 +962,26 @@ export const TweetCard: React.FC<TweetCardProps> = React.memo(({
               }}
             >
               <div className="flex items-center gap-1.5 text-xs mb-1">
-                <img
-                  src={tweet.quotedTweet.user.avatarUrl}
-                  alt={tweet.quotedTweet.user.name}
-                  className="w-4 h-4 rounded-full object-cover"
-                />
-                <span className="font-semibold truncate" style={{ color: 'var(--od-text)' }}>
-                  {tweet.quotedTweet.user.name}
-                </span>
-                <span className="truncate" style={{ color: 'var(--od-text-muted)' }}>
-                  @{tweet.quotedTweet.user.screenName}
-                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openProfile(tweet.quotedTweet!.user);
+                  }}
+                  className="flex items-center gap-1.5 min-w-0 hover:underline cursor-pointer text-left"
+                >
+                  <img
+                    src={tweet.quotedTweet.user.avatarUrl}
+                    alt={tweet.quotedTweet.user.name}
+                    className="w-4 h-4 rounded-full object-cover shrink-0"
+                  />
+                  <span className="font-semibold truncate" style={{ color: 'var(--od-text)' }}>
+                    {tweet.quotedTweet.user.name}
+                  </span>
+                  <span className="truncate" style={{ color: 'var(--od-text-muted)' }}>
+                    @{tweet.quotedTweet.user.screenName}
+                  </span>
+                </button>
               </div>
               <p className="text-xs line-clamp-4 whitespace-pre-wrap" style={{ color: 'var(--od-text-secondary)' }}>
                 {tweet.quotedTweet.text}

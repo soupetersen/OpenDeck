@@ -17,7 +17,7 @@ export function useKeyboardShortcuts() {
         if (state.lightbox) return state.closeLightbox();
         if (state.composer) return state.closeComposer();
         if (state.activeThreadTweet) return state.openThread(null);
-        if (state.activeProfileUser) return state.openProfile(null);
+        if (state.activeProfileUser || state.activeProfileHandle) return state.openProfile(null);
         if (state.searchOpen) return state.setSearchOpen(false);
         if (state.addColumnOpen) return state.setAddColumnOpen(false);
         if (state.settingsOpen) return state.setSettingsOpen(false);

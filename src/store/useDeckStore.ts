@@ -138,6 +138,7 @@ interface DeckStoreState {
   shortcutsOpen: boolean;
   activeThreadTweet: Tweet | null;
   activeProfileUser: User | null;
+  activeProfileHandle: string | null;
   activeArticle: TweetArticle | null;
   activeListMembers: ListMembersModalState | null;
   updateInfo: UpdateCheckInfo | null;
@@ -171,6 +172,7 @@ interface DeckStoreState {
   setShortcutsOpen: (open: boolean) => void;
   openThread: (tweet: Tweet | null) => void;
   openProfile: (user: User | null) => void;
+  openProfileByHandle: (handle: string) => void;
   openArticle: (article: TweetArticle | null) => void;
   openListMembers: (info: ListMembersModalState | null) => void;
   setUpdateInfo: (info: UpdateCheckInfo | null) => void;
@@ -201,6 +203,7 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     shortcutsOpen: false,
     activeThreadTweet: null,
     activeProfileUser: null,
+    activeProfileHandle: null,
     activeArticle: null,
     activeListMembers: null,
     updateInfo: null,
@@ -382,7 +385,12 @@ export const useDeckStore = create<DeckStoreState>((set, get) => {
     setSettingsOpen: (open) => set({ settingsOpen: open }),
     setShortcutsOpen: (open) => set({ shortcutsOpen: open }),
     openThread: (tweet) => set({ activeThreadTweet: tweet }),
-    openProfile: (user) => set({ activeProfileUser: user }),
+    openProfile: (user) => set({ activeProfileUser: user, activeProfileHandle: null }),
+    openProfileByHandle: (handle) => {
+      const clean = handle.trim().replace(/^@/, '');
+      if (!clean) return;
+      set({ activeProfileUser: null, activeProfileHandle: clean });
+    },
     openArticle: (article) => set({ activeArticle: article }),
     openListMembers: (info) => set({ activeListMembers: info }),
     setUpdateInfo: (info) => set({ updateInfo: info }),

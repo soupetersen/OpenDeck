@@ -155,6 +155,7 @@ const ptBR = {
   searchPostsTop: 'Principais',
   searchPostsMedia: 'Mídia',
   addColumnShort: 'Coluna',
+  profileLoadError: 'Não foi possível carregar este perfil.',
 };
 
 const en: typeof ptBR = {
@@ -312,6 +313,7 @@ const en: typeof ptBR = {
   searchPostsTop: 'Top',
   searchPostsMedia: 'Media',
   addColumnShort: 'Column',
+  profileLoadError: 'Could not load this profile.',
 };
 
 export type Strings = typeof ptBR;
